@@ -27,7 +27,7 @@ The application works by fetching the local directory index and parsing anchor t
 
 ## Installation
 
-1. Download the search.html file.
+1. Download the files.
 2. Place it in the root of your music folder on your server.
 3. Ensure your web server allows directory listings.
 4. Access the file through your browser.
