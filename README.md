@@ -179,7 +179,7 @@ Open `search.html`, tap a song and use the player bar at the bottom:
   any of them afterwards as you like.
 * **A / B loop**, tempo and pitch sliders are on the player bar.
 
-### Sharing the library with someone else
+### Sharing the library with someone else 
 
 ```bash
 cd ~/songs/Export
