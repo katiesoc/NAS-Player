@@ -1,0 +1,22 @@
+# Generated song list (built by index_songs.sh)
+files.json
+
+# Audio files — keep the repository lightweight
+*.mp3
+*.flac
+*.wav
+*.ogg
+*.m4a
+*.aac
+*.opus
+*.wma
+*.aiff
+*.alac
+
+# Cover images (keep the folder itself)
+thumbs/*
+!thumbs/.gitkeep
+
+# Backups and generated export archives
+*.bak-*
+Export/*.zip

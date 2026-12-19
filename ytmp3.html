@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#ff4444">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="YT→MP3">
+<link id="apple-touch-icon-link" rel="apple-touch-icon" href="">
+<script>
+(function(){
+  const APP_ICON = './icon.png';
+  document.getElementById('apple-touch-icon-link').href = APP_ICON;
+  const m = {"name":"YT→MP3","short_name":"YT→MP3","start_url":"./ytmp3.html","display":"standalone","background_color":"#0f0f0f","theme_color":"#ff4444","icons":[{"src":APP_ICON,"sizes":"512x512","type":"image/png"},{"src":APP_ICON,"sizes":"192x192","type":"image/png"}]};
+  const blob = new Blob([JSON.stringify(m)], {type:'application/manifest+json'});
+  const link = document.createElement('link');
+  link.rel = 'manifest'; link.href = URL.createObjectURL(blob);
+  document.head.appendChild(link);
+})();
+</script>
+<title>YT→MP3 · Downloader</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@400;500;600&display=swap');
+
+  :root {
+    --bg:        #0f0f0f;
+    --surface:   #181818;
+    --card:      #1f1f1f;
+    --border:    #272727;
+    --accent:    #ff4444;
+    --accent2:   #cc2222;
+    --text:      #f1f1f1;
+    --muted:     #aaaaaa;
+    --sub:       #717171;
+    --highlight: #ff444418;
+    --green:     #22c55e;
+    --green-dim: #22c55e18;
+    --yellow:    #eab308;
+    --radius:    12px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    min-height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── HEADER ── */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(15,15,15,0.92);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .logo {
+    font-family: 'DM Mono', monospace;
+    font-weight: 500;
+    font-size: 18px;
+    color: var(--accent);
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .logo svg { width: 20px; height: 20px; }
+
+  .header-nav {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
+  }
+
+  .nav-btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    padding: 6px 12px;
+    border-radius: 20px;
+    cursor: pointer;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    transition: border-color .15s, color .15s, background .15s;
+    white-space: nowrap;
+  }
+  .nav-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--highlight); }
+  .nav-btn svg { width: 13px; height: 13px; }
+  .nav-btn.update-btn { color: var(--yellow); border-color: #eab30844; }
+  .nav-btn.update-btn:hover { background: #eab30818; border-color: var(--yellow); }
+
+  /* ── SETTINGS MODAL ── */
+  .modal-backdrop {
+    display: none;
+    position: fixed; inset: 0; z-index: 200;
+    background: rgba(0,0,0,.6);
+    backdrop-filter: blur(4px);
+    align-items: center; justify-content: center;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    width: min(400px, calc(100vw - 40px));
+    display: flex; flex-direction: column; gap: 16px;
+  }
+  .modal h2 {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px; font-weight: 500;
+    color: var(--text); letter-spacing: .04em;
+  }
+  .modal p { font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .modal .field label { font-size: 11px; }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+  .btn-sm {
+    padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 500;
+    cursor: pointer; border: 1px solid var(--border);
+    font-family: 'DM Sans', sans-serif;
+  }
+  .btn-sm.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn-sm.secondary { background: none; color: var(--muted); }
+  .btn-sm:hover.primary { background: var(--accent2); }
+  .api-status {
+    font-family: 'DM Mono', monospace; font-size: 11px;
+    padding: 4px 8px; border-radius: 4px;
+    display: inline-block;
+  }
+  .api-status.ok  { background: var(--green-dim); color: var(--green); }
+  .api-status.bad { background: var(--highlight); color: var(--accent); }
+
+  /* ── MAIN ── */
+  main {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  /* ── CARD ── */
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .panel-header {
+    padding: 16px 20px 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .panel-header svg { width: 16px; height: 16px; color: var(--accent); flex-shrink: 0; }
+  .panel-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: .08em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .panel-body { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+
+  /* ── INPUT ── */
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--sub);
+    letter-spacing: .05em;
+  }
+
+  .url-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  input[type="url"], input[type="text"] {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    padding: 11px 14px;
+    border-radius: 8px;
+    outline: none;
+    transition: border-color .2s, box-shadow .2s;
+    flex: 1;
+  }
+  input[type="url"]::placeholder, input[type="text"]::placeholder { color: var(--sub); }
+  input[type="url"]:focus, input[type="text"]:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--highlight);
+  }
+
+  /* ── THUMB MODE TOGGLE ── */
+  .toggle-group {
+    display: flex;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .toggle-opt {
+    flex: 1;
+    padding: 9px 10px;
+    background: none;
+    border: none;
+    color: var(--sub);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background .15s, color .15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    position: relative;
+  }
+  .toggle-opt svg { width: 14px; height: 14px; flex-shrink: 0; }
+  .toggle-opt:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    right: 0; top: 20%; bottom: 20%;
+    width: 1px;
+    background: var(--border);
+  }
+  .toggle-opt.active {
+    background: var(--highlight);
+    color: var(--accent);
+  }
+
+  /* ── ACTION BUTTON ── */
+  .btn-primary {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 13px 20px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .15s, transform .1s;
+    letter-spacing: -0.01em;
+  }
+  .btn-primary:hover:not(:disabled) { background: var(--accent2); }
+  .btn-primary:active:not(:disabled) { transform: scale(0.98); }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-primary svg { width: 18px; height: 18px; }
+
+  /* ── LOG / TERMINAL ── */
+  .log-wrap {
+    display: none;
+    flex-direction: column;
+    gap: 0;
+  }
+  .log-wrap.visible { display: flex; }
+
+  #log {
+    background: #0a0a0a;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    line-height: 1.7;
+    color: var(--muted);
+    max-height: 320px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  #log::-webkit-scrollbar { width: 4px; }
+  #log::-webkit-scrollbar-track { background: transparent; }
+  #log::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .log-line { display: flex; gap: 8px; }
+  .log-prefix { color: var(--accent); flex-shrink: 0; user-select: none; }
+  .log-prefix.ok   { color: var(--green); }
+  .log-prefix.warn { color: var(--yellow); }
+  .log-prefix.info { color: var(--sub); }
+
+  /* ── STATUS BADGE ── */
+  .status-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 500;
+    display: none;
+  }
+  .status-row.visible { display: flex; }
+  .status-row.running { background: var(--surface); border: 1px solid var(--border); color: var(--muted); }
+  .status-row.done    { background: var(--green-dim); border: 1px solid #22c55e33; color: var(--green); }
+  .status-row.error   { background: var(--highlight); border: 1px solid #ff444433; color: var(--accent); }
+  .status-row svg { width: 16px; height: 16px; flex-shrink: 0; }
+
+  /* spinner inside status */
+  .spin-ring {
+    width: 16px; height: 16px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+    flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── PREVIEW CARD ── */
+  .preview-card {
+    display: none;
+    gap: 14px;
+    align-items: center;
+    padding: 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  .preview-card.visible { display: flex; }
+  .preview-thumb {
+    width: 64px;
+    height: 48px;
+    border-radius: 6px;
+    object-fit: cover;
+    background: var(--border);
+    flex-shrink: 0;
+    border: 1px solid var(--border);
+  }
+  .preview-meta { flex: 1; min-width: 0; }
+  .preview-title {
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+  .preview-sub {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--sub);
+  }
+  .preview-link {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--accent);
+    text-decoration: none;
+    border: 1px solid #ff444444;
+    border-radius: 6px;
+    padding: 5px 8px;
+    flex-shrink: 0;
+    white-space: nowrap;
+    transition: background .15s;
+  }
+  .preview-link:hover { background: var(--highlight); }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--sub); }
+
+  /* ── MOBILE ── */
+  @media (max-width: 600px) {
+    header { padding: 0 14px; gap: 10px; }
+    .logo span { display: none; }
+    main { padding: 24px 14px 60px; gap: 18px; }
+    .panel-body { padding: 16px; gap: 14px; }
+    .nav-btn span { display: none; }
+    .url-row { flex-direction: column; }
+  }
+
+  /* ── FADE ANIM ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .panel { animation: fadeUp .25s ease both; }
+  .panel:nth-child(2) { animation-delay: 60ms; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <!-- YouTube arrow-down icon -->
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/></svg>
+    <span>YT → MP3</span>
+  </div>
+
+  <div class="header-nav">
+    <a class="nav-btn" href="./search.html">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+      <span>Library</span>
+    </a>
+    <button class="nav-btn update-btn" id="btn-update" title="Update yt-dlp via pip">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+      <span>Update yt-dlp</span>
+    </button>
+    <button class="nav-btn" id="btn-settings" title="Server settings">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.01 7.01 0 0 0-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.07.63-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.37 1.04.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.57 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+      <span>Server</span>
+    </button>
+  </div>
+</header>
+
+<!-- ── SETTINGS MODAL ── -->
+<div class="modal-backdrop" id="settings-modal">
+  <div class="modal">
+    <h2>⚙ Server Connection</h2>
+    <p>
+      By default the app connects to the host it was loaded from (port 4326).<br>
+      Override this if you're opening the HTML file directly from disk or need a custom address
+      (e.g. your Tailscale IP).
+    </p>
+    <div class="field">
+      <label>BACKEND URL (leave blank for auto)</label>
+      <input type="text" id="settings-url" placeholder="http://100.x.x.x:4326" spellcheck="false" autocomplete="off">
+    </div>
+    <div id="settings-status"></div>
+    <div class="modal-actions">
+      <button class="btn-sm secondary" id="settings-cancel">Cancel</button>
+      <button class="btn-sm secondary" id="settings-test">Test connection</button>
+      <button class="btn-sm primary" id="settings-save">Save</button>
+    </div>
+  </div>
+</div>
+
+<main>
+
+  <!-- ── INPUT PANEL ── -->
+  <div class="panel">
+    <div class="panel-header">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg>
+      <span class="panel-title">Download Song</span>
+    </div>
+    <div class="panel-body">
+
+      <div class="field">
+        <label>YOUTUBE URL</label>
+        <input type="url" id="yt-url" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off" spellcheck="false">
+      </div>
+
+      <div class="field">
+        <label>THUMBNAIL SOURCE</label>
+        <div class="toggle-group">
+          <button class="toggle-opt active" data-mode="link" id="mode-link">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"/></svg>
+            From link
+          </button>
+          <button class="toggle-opt" data-mode="search" id="mode-search">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+            Auto-search
+          </button>
+        </div>
+      </div>
+
+      <button class="btn-primary" id="btn-download">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 16l-5-5 1.4-1.4 2.6 2.6V4h2v8.2l2.6-2.6L17 11zm-7 4v-2h14v2z"/></svg>
+        Download to Library
+      </button>
+
+    </div>
+  </div>
+
+  <!-- ── LOG PANEL ── -->
+  <div class="panel log-wrap" id="log-panel">
+    <div class="panel-header">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V8l8 5 8-5v10zm-8-7L4 6h16l-8 5z"/></svg>
+      <span class="panel-title">Output</span>
+    </div>
+    <div class="panel-body" style="gap:12px">
+      <div class="status-row" id="status-row">
+        <div class="spin-ring" id="status-icon"></div>
+        <span id="status-text">Starting…</span>
+      </div>
+      <div id="log"></div>
+      <div class="preview-card" id="preview-card">
+        <img class="preview-thumb" id="preview-thumb" src="" alt="">
+        <div class="preview-meta">
+          <div class="preview-title" id="preview-title"></div>
+          <div class="preview-sub" id="preview-sub">MP3 · saved to ~/songs</div>
+        </div>
+        <a class="preview-link" href="./search.html">Open Library →</a>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+// CONFIG — API base URL
+//
+// Strategy (in order):
+//   1. If the page itself was served by the backend (same host, port 4326),
+//      use a relative path so it works from any network (LAN, Tailscale, etc.)
+//   2. If a custom URL was saved via the ⚙ Settings button, use that.
+//   3. Fall back to the old hardcoded LAN address.
+// ─────────────────────────────────────────────────────────────────────────────
+const BACKEND_PORT = 4326;
+const HTML_PORT    = 4325;  // npx http-server port
+function resolveApiBase() {
+  // If served from the backend host itself — use relative URL (best option)
+  if (location.port === String(BACKEND_PORT)) return '';
+  // If a user-saved override exists, use it
+  const saved = localStorage.getItem('ytmp3_api_base');
+  if (saved) return saved.replace(/\/$/, '');
+  // TAILSCALE-FRIENDLY: if served via http-server on HTML_PORT,
+  // derive the backend URL from whatever hostname the browser used.
+  // Works on LAN (192.168.x.x), Tailscale (100.x.x.x), or localhost automatically.
+  if (location.port === String(HTML_PORT) && location.hostname) {
+    return location.protocol + '//' + location.hostname + ':' + BACKEND_PORT;
+  }
+  // Last resort: the host this page was opened from (works on any LAN/Tailscale setup)
+  return location.protocol + '//' + (location.hostname || 'localhost') + ':' + BACKEND_PORT;
+}
+let API_BASE = resolveApiBase();
+const SONGS_DIR = '~/songs';   // informational only (shown in UI)
+const THUMB_DIR = './thumbs/'; // relative path for preview thumbnail
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DOM refs
+// ─────────────────────────────────────────────────────────────────────────────
+const urlInput      = document.getElementById('yt-url');
+const btnDownload   = document.getElementById('btn-download');
+const btnUpdate     = document.getElementById('btn-update');
+const logPanel      = document.getElementById('log-panel');
+const logEl         = document.getElementById('log');
+const statusRow     = document.getElementById('status-row');
+const statusIcon    = document.getElementById('status-icon');
+const statusText    = document.getElementById('status-text');
+const previewCard   = document.getElementById('preview-card');
+const previewThumb  = document.getElementById('preview-thumb');
+const previewTitle  = document.getElementById('preview-title');
+const previewSub    = document.getElementById('preview-sub');
+
+let thumbMode = 'link'; // 'link' | 'search'
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Thumbnail toggle
+// ─────────────────────────────────────────────────────────────────────────────
+document.querySelectorAll('.toggle-opt').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.toggle-opt').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    thumbMode = btn.dataset.mode;
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Logging helpers
+// ─────────────────────────────────────────────────────────────────────────────
+function clearLog() {
+  logEl.innerHTML = '';
+  previewCard.classList.remove('visible');
+  statusRow.classList.remove('visible', 'running', 'done', 'error');
+}
+
+function appendLog(text, type = '') {
+  const prefixMap = { ok: '✓', warn: '⚠', info: '·', '': '›' };
+  const pre = prefixMap[type] || '›';
+  const line = document.createElement('div');
+  line.className = 'log-line';
+  line.innerHTML = `<span class="log-prefix ${type}">${pre}</span><span>${esc(text)}</span>`;
+  logEl.appendChild(line);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+function setStatus(state, text) {
+  statusRow.className = 'status-row visible ' + state;
+  statusText.textContent = text;
+  if (state === 'running') {
+    statusIcon.innerHTML = ''; // the spin-ring div
+    statusIcon.className = 'spin-ring';
+  } else if (state === 'done') {
+    statusIcon.className = '';
+    statusIcon.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" style="width:16px;height:16px;color:var(--green)"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>`;
+  } else if (state === 'error') {
+    statusIcon.className = '';
+    statusIcon.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" style="width:16px;height:16px;color:var(--accent)"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>`;
+  }
+}
+
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Show preview after success
+// ─────────────────────────────────────────────────────────────────────────────
+function showPreview(songName) {
+  previewTitle.textContent = songName || 'Song downloaded';
+  previewSub.textContent = 'MP3 · saved to ~/songs';
+  const thumbSrc = THUMB_DIR + encodeURIComponent(songName || '') + '.jpg';
+  previewThumb.src = thumbSrc;
+  previewThumb.onerror = () => { previewThumb.style.display = 'none'; };
+  previewCard.classList.add('visible');
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SSE / streaming runner
+//
+// This calls POST /api/run  with a JSON body:
+//   { cmd: 'download' | 'update', url?, thumbMode? }
+//
+// Your backend should stream back Server-Sent Events with data: <line>\n\n
+// and a final data: __DONE__\n\n or data: __ERROR__\n\n
+//
+// ─────────────────────────────────────────────────────────────────────────────
+async function runCmd(payload) {
+  // Show log panel
+  logPanel.classList.add('visible');
+  clearLog();
+  setStatus('running', 'Running…');
+  btnDownload.disabled = true;
+  btnUpdate.disabled = true;
+
+  let songName = '';
+
+  try {
+    const resp = await fetch(API_BASE + '/api/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+
+    if (!resp.ok) {
+      const txt = await resp.text();
+      throw new Error(`Server error ${resp.status}: ${txt}`);
+    }
+
+    const contentType = resp.headers.get('content-type') || '';
+
+    // ── SSE stream mode ────────────────────────────────────────────────────
+    if (contentType.includes('text/event-stream') || contentType.includes('text/plain')) {
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const parts = buf.split('\n');
+        buf = parts.pop();
+        for (const part of parts) {
+          const line = part.replace(/^data:\s*/, '').trim();
+          if (!line) continue;
+          if (line === '__DONE__') {
+            setStatus('done', 'Done! Song added to library.');
+            showPreview(songName);
+            return;
+          }
+          if (line === '__ERROR__') {
+            setStatus('error', 'Something went wrong. Check the log above.');
+            return;
+          }
+          // Detect song name hint from backend: __NAME__:<name>
+          if (line.startsWith('__NAME__:')) {
+            songName = line.slice(9);
+            continue;
+          }
+          // Style lines
+          const type = line.startsWith('✓') || line.startsWith('Embedded') ? 'ok'
+                     : line.startsWith('⚠') || line.startsWith('WARNING') ? 'warn'
+                     : line.startsWith('·') || line.startsWith('[info]') ? 'info'
+                     : '';
+          appendLog(line, type);
+        }
+      }
+      // Stream ended without explicit DONE
+      setStatus('done', 'Done! Song added to library.');
+      showPreview(songName);
+
+    // ── JSON mode (non-streaming fallback) ────────────────────────────────
+    } else {
+      const data = await resp.json();
+      (data.lines || []).forEach(l => appendLog(l));
+      if (data.name) songName = data.name;
+      if (data.success) {
+        setStatus('done', 'Done! Song added to library.');
+        showPreview(songName);
+      } else {
+        setStatus('error', data.error || 'Something went wrong.');
+      }
+    }
+
+  } catch (err) {
+    appendLog(String(err), 'warn');
+    setStatus('error', 'Could not reach the server. Is the backend running?');
+  } finally {
+    btnDownload.disabled = false;
+    btnUpdate.disabled = false;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Download button
+// ─────────────────────────────────────────────────────────────────────────────
+btnDownload.addEventListener('click', () => {
+  const url = urlInput.value.trim();
+  if (!url) {
+    urlInput.focus();
+    urlInput.style.borderColor = 'var(--accent)';
+    setTimeout(() => { urlInput.style.borderColor = ''; }, 1200);
+    return;
+  }
+  if (!url.startsWith('http')) {
+    appendLog('Please paste a valid YouTube URL.', 'warn');
+    logPanel.classList.add('visible');
+    return;
+  }
+  runCmd({ cmd: 'download', url, thumbMode });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Update button
+// ─────────────────────────────────────────────────────────────────────────────
+btnUpdate.addEventListener('click', () => {
+  runCmd({ cmd: 'update' });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Enter key on URL input
+// ─────────────────────────────────────────────────────────────────────────────
+urlInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') btnDownload.click();
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Paste listener — auto-focus after paste
+// ─────────────────────────────────────────────────────────────────────────────
+document.addEventListener('paste', e => {
+  const text = e.clipboardData?.getData('text') || '';
+  if (text.includes('youtube.com/') || text.includes('youtu.be/')) {
+    e.preventDefault();
+    urlInput.value = text.trim();
+    urlInput.focus();
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Settings modal
+// ─────────────────────────────────────────────────────────────────────────────
+const settingsModal  = document.getElementById('settings-modal');
+const settingsUrl    = document.getElementById('settings-url');
+const settingsStatus = document.getElementById('settings-status');
+
+document.getElementById('btn-settings').addEventListener('click', () => {
+  // Pre-fill with current saved value (or blank if auto)
+  const saved = localStorage.getItem('ytmp3_api_base') || '';
+  settingsUrl.value = saved;
+  settingsStatus.innerHTML = '';
+  settingsModal.classList.add('open');
+  settingsUrl.focus();
+});
+
+document.getElementById('settings-cancel').addEventListener('click', () => {
+  settingsModal.classList.remove('open');
+});
+
+settingsModal.addEventListener('click', e => {
+  if (e.target === settingsModal) settingsModal.classList.remove('open');
+});
+
+document.getElementById('settings-test').addEventListener('click', async () => {
+  const val = settingsUrl.value.trim().replace(/\/$/, '');
+  const testBase = val || resolveApiBase();
+  settingsStatus.innerHTML = '<span class="api-status">Testing…</span>';
+  try {
+    // OPTIONS preflight is a lightweight way to check connectivity
+    const r = await fetch(testBase + '/api/run', { method: 'OPTIONS', signal: AbortSignal.timeout(4000) });
+    if (r.ok || r.status === 204) {
+      settingsStatus.innerHTML = `<span class="api-status ok">✓ Connected to ${testBase || '(auto)'}</span>`;
+    } else {
+      settingsStatus.innerHTML = `<span class="api-status bad">⚠ Got HTTP ${r.status}</span>`;
+    }
+  } catch (e) {
+    settingsStatus.innerHTML = `<span class="api-status bad">✗ Unreachable — ${e.message}</span>`;
+  }
+});
+
+document.getElementById('settings-save').addEventListener('click', () => {
+  const val = settingsUrl.value.trim().replace(/\/$/, '');
+  if (val) {
+    localStorage.setItem('ytmp3_api_base', val);
+  } else {
+    localStorage.removeItem('ytmp3_api_base');
+  }
+  API_BASE = resolveApiBase();
+  settingsModal.classList.remove('open');
+});
+</script>
+
+</body>
+</html>

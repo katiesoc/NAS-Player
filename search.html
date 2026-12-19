@@ -1,0 +1,2531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#ff4444">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Library">
+<link id="apple-touch-icon-link" rel="apple-touch-icon" href="">
+<script>
+(function(){
+  // ── APP ICON ──────────────────────────────────────────────────
+  // Replace the value below with any image URL or base64 string.
+  // Examples:
+  //   './icon.png'                  (file next to search.html)
+  //   'data:image/png;base64,...'   (base64 encoded image)
+  const APP_ICON = './icon.png';
+  // ─────────────────────────────────────────────────────────────
+  document.getElementById('apple-touch-icon-link').href = APP_ICON;
+  const m = {"name": "Music Library", "short_name": "Library", "start_url": "./search.html", "display": "standalone", "background_color": "#0f0f0f", "theme_color": "#ff4444", "icons":[{"src":APP_ICON,"sizes":"512x512","type":"image/png"},{"src":APP_ICON,"sizes":"192x192","type":"image/png"}]};
+  const blob = new Blob([JSON.stringify(m)], {type:'application/manifest+json'});
+  const url  = URL.createObjectURL(blob);
+  const link = document.createElement('link');
+  link.rel = 'manifest'; link.href = url;
+  document.head.appendChild(link);
+})();
+</script>
+<title>Music Library</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@400;500;600&display=swap');
+
+  :root {
+    --bg:        #0f0f0f;
+    --surface:   #181818;
+    --card:      #1f1f1f;
+    --border:    #272727;
+    --accent:    #ff4444;
+    --accent2:   #cc2222;
+    --text:      #f1f1f1;
+    --muted:     #aaaaaa;
+    --sub:       #717171;
+    --highlight: #ff444418;
+    --thumb-bg:  #282828;
+    --radius:    12px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    min-height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── HEADER ── */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(15,15,15,0.92);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+  }
+
+  .logo {
+    font-family: 'DM Mono', monospace;
+    font-weight: 500;
+    font-size: 18px;
+    color: var(--accent);
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .logo svg { width: 20px; height: 20px; }
+
+  .header-nav {
+    display: flex;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .nav-btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--accent);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 6px 12px;
+    border-radius: 20px;
+    cursor: pointer;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    transition: border-color .15s, color .15s, background .15s;
+    white-space: nowrap;
+  }
+  .nav-btn:hover, .nav-btn:active {
+    border-color: var(--accent);
+    background: var(--highlight);
+  }
+  .nav-btn svg { width: 14px; height: 14px; }
+
+  .search-wrap {
+    position: relative;
+    flex: 1;
+    max-width: 600px;
+    margin: 0 auto;
+  }
+  .search-wrap svg {
+    position: absolute;
+    top: 50%; left: 14px;
+    transform: translateY(-50%);
+    color: var(--sub);
+    pointer-events: none;
+    width: 16px; height: 16px;
+  }
+  #search {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    padding: 10px 16px 10px 42px;
+    border-radius: 40px;
+    outline: none;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  #search::placeholder { color: var(--sub); }
+  #search:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--highlight);
+  }
+
+  /* ── TOOLBAR ── */
+  .toolbar {
+    padding: 20px 24px 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  #count {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--sub);
+    letter-spacing: .04em;
+  }
+
+  /* ── GRID ── */
+  #results {
+    padding: 0 24px 80px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 20px;
+  }
+
+  /* ── CARD ── */
+  .song-card {
+    display: flex;
+    flex-direction: column;
+    text-decoration: none;
+    color: var(--text);
+    cursor: pointer;
+    border-radius: var(--radius);
+    transition: transform .15s;
+    animation: fadeUp .25s ease both;
+  }
+  .song-card:hover { transform: translateY(-3px); }
+  .song-card:active { transform: scale(0.98); }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* thumbnail */
+  .thumb-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16/9;
+    background: var(--thumb-bg);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 10px;
+    border: 1px solid var(--border);
+  }
+  .thumb-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform .3s ease, opacity .3s;
+  }
+  .song-card:hover .thumb-wrap img { transform: scale(1.04); }
+
+  /* fallback when no thumbnail */
+  .thumb-fallback {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 36px;
+    opacity: .25;
+    background: linear-gradient(135deg, #1e1e1e, #2a2a2a);
+  }
+
+  /* play overlay */
+  .play-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,0.45);
+    opacity: 0;
+    transition: opacity .2s;
+    border-radius: var(--radius);
+  }
+  .play-overlay svg {
+    width: 44px; height: 44px;
+    color: #fff;
+    filter: drop-shadow(0 2px 8px rgba(0,0,0,.6));
+  }
+  .song-card:hover .play-overlay { opacity: 1; }
+
+  /* ext badge */
+  .ext-badge {
+    position: absolute;
+    bottom: 8px; right: 8px;
+    background: rgba(0,0,0,0.75);
+    color: var(--accent);
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    font-weight: 500;
+    padding: 2px 6px;
+    border-radius: 4px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+  }
+
+  /* info */
+  .song-info { padding: 0 2px; }
+  .song-name {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+  .song-sub {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--sub);
+  }
+
+  /* ── EMPTY / LOADING ── */
+  .empty {
+    grid-column: 1/-1;
+    text-align: center;
+    color: var(--sub);
+    font-size: 14px;
+    padding: 80px 24px;
+  }
+  .empty span { display: block; font-size: 48px; margin-bottom: 16px; opacity: .3; }
+
+  .spinner {
+    grid-column: 1/-1;
+    width: 32px; height: 32px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+    margin: 80px auto;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── MOBILE ── */
+  @media (max-width: 600px) {
+    header { padding: 0 14px; gap: 10px; }
+    .logo span { display: none; }
+    .nav-btn { padding: 8px 10px; }
+    .nav-btn span { display: none; }
+    #results {
+      padding: 0 12px 80px;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 14px;
+    }
+    .toolbar { padding: 14px 14px 8px; }
+  }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--sub); }
+
+  /* ── PLAYER BAR ── */
+  #player-bar {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    z-index: 200;
+    background: rgba(13,13,13,0.98);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    border-top: 1px solid var(--border);
+    padding: 12px 16px 20px;
+    transform: translateY(100%);
+    transition: transform .35s cubic-bezier(.4,0,.2,1);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  #player-bar.visible { transform: translateY(0); }
+
+  /* progress row */
+  .prog-row { display: flex; align-items: center; gap: 8px; }
+  .prog-time { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--sub); white-space: nowrap; min-width: 34px; }
+  .prog-time.right { text-align: right; }
+
+  .progress-track {
+    flex: 1;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    position: relative;
+    touch-action: none;
+    user-select: none;
+  }
+  .progress-rail {
+    width: 100%;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    position: relative;
+    pointer-events: none;
+    transition: height .12s;
+  }
+  .progress-track:hover .progress-rail,
+  .progress-track.dragging .progress-rail { height: 6px; }
+  .progress-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 2px;
+    width: 0%;
+    pointer-events: none;
+  }
+  .progress-dot {
+    position: absolute;
+    top: 50%; right: -6px;
+    transform: translateY(-50%) scale(0);
+    width: 13px; height: 13px;
+    background: #fff;
+    border-radius: 50%;
+    pointer-events: none;
+    transition: transform .12s;
+  }
+  .progress-track:hover .progress-dot,
+  .progress-track.dragging .progress-dot { transform: translateY(-50%) scale(1); }
+  .prog-bubble {
+    position: absolute;
+    top: -30px;
+    transform: translateX(-50%);
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    padding: 3px 7px;
+    border-radius: 6px;
+    pointer-events: none;
+    opacity: 0;
+    white-space: nowrap;
+    z-index: 10;
+    transition: opacity .1s;
+  }
+  .progress-track:hover .prog-bubble,
+  .progress-track.dragging .prog-bubble { opacity: 1; }
+
+  /* ── A-B LOOP MARKERS ── */
+  .ab-region {
+    position: absolute;
+    top: 50%;
+    height: 12px;
+    transform: translateY(-50%);
+    background: rgba(255,255,255,0.10);
+    border-top: 1px solid rgba(255,255,255,0.55);
+    border-bottom: 1px solid rgba(255,255,255,0.55);
+    border-radius: 3px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity .15s;
+    z-index: 3;
+  }
+  .ab-region.on { opacity: 1; }
+  .ab-marker {
+    position: absolute;
+    top: 4px; bottom: 4px;
+    width: 2px;
+    margin-left: -1px;
+    background: var(--accent);
+    border-radius: 1px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity .15s;
+    z-index: 4;
+  }
+  .ab-marker.on { opacity: 1; }
+  .ab-marker::after {
+    content: attr(data-label);
+    position: absolute;
+    top: -13px; left: 50%;
+    transform: translateX(-50%);
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    font-weight: 500;
+    color: var(--accent);
+    line-height: 1;
+  }
+
+  /* info row */
+  .player-info-row { display: flex; align-items: center; gap: 10px; }
+  .player-thumb { width: 42px; height: 42px; border-radius: 6px; object-fit: cover; background: var(--thumb-bg); border: 1px solid var(--border); flex-shrink: 0; }
+  .player-meta { flex: 1; min-width: 0; }
+  .player-title { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+  .player-sub { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--sub); margin-top: 2px; }
+  .player-dl {
+    background: none; border: 1px solid var(--border); color: var(--muted);
+    border-radius: 8px; padding: 6px 10px; cursor: pointer;
+    display: flex; align-items: center; gap: 5px;
+    font-family: 'DM Mono', monospace; font-size: 10px;
+    transition: border-color .15s, color .15s; flex-shrink: 0; text-decoration: none;
+  }
+  .player-dl:hover { border-color: var(--accent); color: var(--accent); }
+  .player-dl svg { width: 13px; height: 13px; }
+  .player-dl.busy { opacity: .45; pointer-events: none; }
+
+  /* controls */
+  .ctrl-row { display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .ctrl-btn {
+    background: none; border: none; color: var(--muted); cursor: pointer;
+    padding: 8px; border-radius: 50%; display: flex; align-items: center;
+    justify-content: center; transition: color .15s, background .15s; flex-shrink: 0;
+  }
+  .ctrl-btn:hover { color: var(--text); background: var(--surface); }
+  .ctrl-btn svg { width: 20px; height: 20px; display: block; }
+  .ctrl-btn.seek svg { width: 22px; height: 22px; }
+  .ctrl-btn.big { background: var(--accent); color: #fff; width: 52px; height: 52px; }
+  .ctrl-btn.big:hover { background: var(--accent2); }
+  .ctrl-btn.big svg { width: 26px; height: 26px; }
+
+  /* sliders */
+  .sliders-row { display: flex; flex-direction: column; gap: 6px; padding: 2px 0; }
+  .slider-row { display: flex; align-items: center; gap: 10px; }
+  .slider-label { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--sub); width: 42px; flex-shrink: 0; }
+  .slider-val { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--accent); width: 40px; text-align: right; flex-shrink: 0; }
+  input[type=range].styled {
+    -webkit-appearance: none; flex: 1; height: 3px;
+    background: var(--border); border-radius: 2px; outline: none; cursor: pointer;
+  }
+  input[type=range].styled::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 14px; height: 14px;
+    border-radius: 50%; background: var(--accent); cursor: pointer;
+  }
+  input[type=range].styled::-moz-range-thumb {
+    width: 14px; height: 14px; border-radius: 50%;
+    background: var(--accent); border: none; cursor: pointer;
+  }
+  .reset-btn { background: none; border: none; color: var(--border); cursor: pointer; font-size: 14px; padding: 0 2px; transition: color .15s; }
+  .reset-btn:hover { color: var(--sub); }
+
+  .song-card.playing .thumb-wrap { border-color: var(--accent); box-shadow: 0 0 0 2px var(--highlight); }
+  @media (max-width: 600px) { #player-bar { padding: 10px 12px 22px; } }
+
+  /* ── EQ TRAY ── */
+  /* ── EQ BUTTON (in player bar) ── */
+  .eq-btn {
+    background: none; border: 1px solid var(--border); color: var(--muted);
+    border-radius: 8px; padding: 5px 9px; cursor: pointer;
+    display: flex; align-items: center; gap: 4px;
+    font-family: 'DM Mono', monospace; font-size: 10px;
+    transition: border-color .15s, color .15s, background .15s; flex-shrink: 0;
+  }
+  .eq-btn:hover, .eq-btn.active { border-color: var(--accent); color: var(--accent); background: var(--highlight); }
+  .eq-btn svg { width: 12px; height: 12px; }
+
+  /* ── A / B LOOP BUTTONS ── */
+  .ab-btn {
+    background: none; border: 1px solid var(--border); color: var(--muted);
+    border-radius: 8px; padding: 6px 9px; cursor: pointer;
+    font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500;
+    line-height: 1; letter-spacing: .06em;
+    transition: border-color .15s, color .15s, background .15s; flex-shrink: 0;
+  }
+  .ab-btn:hover { border-color: var(--muted); color: var(--text); }
+  .ab-btn.active { border-color: var(--accent); color: var(--accent); background: var(--highlight); }
+  .ab-btn.active.pending { border-style: dashed; }
+
+  /* ── EQ FULLSCREEN OVERLAY ── */
+  #eq-overlay {
+    position: fixed; inset: 0; z-index: 500;
+    background: rgba(10,10,10,0.97);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    display: flex; flex-direction: column;
+    opacity: 0; pointer-events: none;
+    transition: opacity .22s ease;
+  }
+  #eq-overlay.open { opacity: 1; pointer-events: all; }
+
+  .eq-overlay-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 20px 24px 16px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .eq-overlay-title {
+    font-family: 'DM Mono', monospace; font-size: 13px; font-weight: 500;
+    letter-spacing: .1em; color: var(--text); text-transform: uppercase;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .eq-overlay-title svg { width: 16px; height: 16px; color: var(--accent); }
+  .eq-close {
+    background: none; border: 1px solid var(--border); color: var(--muted);
+    width: 36px; height: 36px; border-radius: 50%; cursor: pointer; font-size: 18px;
+    display: flex; align-items: center; justify-content: center;
+    transition: border-color .15s, color .15s, background .15s;
+    line-height: 1;
+  }
+  .eq-close:hover { border-color: var(--accent); color: var(--accent); background: var(--highlight); }
+
+  .eq-body {
+    /* fill all space below header, no centering — sliders should use every pixel */
+    flex: 1; display: flex; flex-direction: column;
+    gap: 16px;
+    padding: 16px 24px 24px;
+    overflow-y: auto;
+    min-height: 0;
+  }
+
+  .eq-presets-row {
+    display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
+    flex-shrink: 0;
+  }
+  .eq-preset {
+    background: none; border: 1px solid var(--border); color: var(--sub);
+    font-family: 'DM Mono', monospace; font-size: 11px; padding: 5px 12px;
+    border-radius: 20px; cursor: pointer;
+    transition: border-color .15s, color .15s, background .15s; white-space: nowrap;
+  }
+  .eq-preset:hover { border-color: var(--muted); color: var(--muted); }
+  .eq-preset.active { border-color: var(--accent); color: var(--accent); background: var(--highlight); }
+
+  /* ── SPACE / IMMERSION EFFECTS ── */
+  .eq-section-label {
+    font-family: 'DM Mono', monospace; font-size: 9px; font-weight: 500;
+    letter-spacing: .16em; text-transform: uppercase; color: var(--sub);
+    text-align: center; flex-shrink: 0; margin-bottom: -6px;
+  }
+  .eq-fx-row {
+    display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
+    flex-shrink: 0;
+  }
+  .eq-fx {
+    background: none; border: 1px solid var(--border); color: var(--sub);
+    font-family: 'DM Mono', monospace; font-size: 11px; padding: 5px 12px;
+    border-radius: 20px; cursor: pointer;
+    transition: border-color .15s, color .15s, background .15s; white-space: nowrap;
+  }
+  .eq-fx:hover { border-color: var(--muted); color: var(--muted); }
+  .eq-fx.active { border-color: var(--accent); color: var(--accent); background: var(--highlight); }
+  .eq-fx-toggle {
+    background: none; border: 1px solid var(--border); color: var(--sub);
+    font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500;
+    letter-spacing: .06em; padding: 5px 11px; border-radius: 20px;
+    cursor: pointer; white-space: nowrap;
+    transition: border-color .15s, color .15s, background .15s;
+  }
+  .eq-fx-toggle:hover { border-color: var(--muted); color: var(--muted); }
+  .eq-fx-toggle.active { border-color: #6aa9ff; color: #6aa9ff; background: rgba(106,169,255,.12); }
+
+  /* sliders container: fills all remaining vertical space */
+  .eq-bands {
+    display: flex; align-items: stretch; gap: 0;
+    flex: 1; min-height: 0; /* critical — lets flex child shrink below content size */
+  }
+  .eq-band {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; gap: 6px; min-height: 0;
+  }
+  .eq-band-val {
+    font-family: 'DM Mono', monospace; font-size: 10px;
+    color: var(--muted); line-height: 1; flex-shrink: 0;
+    text-align: center; white-space: nowrap;
+  }
+  .eq-band-val.boost { color: var(--accent); }
+  .eq-band-val.cut   { color: #6aa9ff; }
+  .eq-slider-wrap {
+    flex: 1; min-height: 0; /* must be set so the wrap can shrink */
+    display: flex; align-items: center; justify-content: center; width: 100%;
+  }
+  input[type=range].eq-slider {
+    -webkit-appearance: none; writing-mode: vertical-lr; direction: rtl;
+    width: 100%; height: 100%; background: transparent; outline: none; cursor: pointer;
+  }
+  input[type=range].eq-slider::-webkit-slider-runnable-track {
+    width: 4px; border-radius: 2px; background: var(--border);
+  }
+  input[type=range].eq-slider::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--accent); cursor: pointer; margin-left: -7px;
+    box-shadow: 0 0 0 3px var(--highlight);
+  }
+  input[type=range].eq-slider::-moz-range-track { width: 4px; border-radius: 2px; background: var(--border); }
+  input[type=range].eq-slider::-moz-range-thumb {
+    width: 18px; height: 18px; border-radius: 50%;
+    background: var(--accent); border: none; cursor: pointer;
+  }
+  .eq-band-label {
+    font-family: 'DM Mono', monospace; font-size: 10px;
+    color: var(--sub); text-align: center; white-space: nowrap; flex-shrink: 0;
+  }
+  .eq-graph { flex: 1; display: flex; gap: 6px; min-height: 200px; }
+  .eq-scale {
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 20px 0 20px; flex-shrink: 0; width: 28px;
+    font-family: 'DM Mono', monospace; font-size: 9px;
+    color: var(--sub); text-align: right; user-select: none; line-height: 1;
+  }
+  .eq-scale .zero { color: var(--muted); }
+
+  /* preamp / bass boost / reset row */
+  .eq-extra-row {
+    display: flex; align-items: center; justify-content: center;
+    gap: 10px 22px; flex-wrap: wrap; flex-shrink: 0;
+    padding: 2px 4px;
+  }
+  .eq-extra { display: flex; align-items: center; gap: 8px; flex: 0 1 280px; min-width: 200px; }
+  .eq-extra .slider-label { width: auto; white-space: nowrap; }
+  .eq-extra input[type=range].styled { flex: 1; }
+  .eq-extra .slider-val { width: 46px; }
+  .eq-reset-all {
+    background: none; border: 1px solid var(--border); color: var(--sub);
+    font-family: 'DM Mono', monospace; font-size: 10px; padding: 5px 11px;
+    border-radius: 20px; cursor: pointer; white-space: nowrap;
+    transition: border-color .15s, color .15s, background .15s;
+  }
+  .eq-reset-all:hover { border-color: var(--accent); color: var(--accent); background: var(--highlight); }
+
+  @media (max-width: 600px) {
+    .eq-body { padding: 12px 8px 16px; gap: 12px; }
+    .eq-band-val { font-size: 9px; }
+    .eq-band-label { font-size: 9px; }
+    .eq-fx { font-size: 10px; padding: 4px 10px; }
+    input[type=range].eq-slider::-webkit-slider-thumb { width: 20px; height: 20px; margin-left: -8px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <header>
+    <div class="logo">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>
+      <span>Library</span>
+    </div>
+    <div class="search-wrap">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+      </svg>
+      <input id="search" type="search" placeholder="Search songs…" autocomplete="off" spellcheck="false">
+    </div>
+    <nav class="header-nav">
+      <a class="nav-btn" href="./ytmp3.html" title="YouTube → MP3 downloader" aria-label="YT → MP3 downloader">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
+        <span>YT → MP3</span>
+      </a>
+    </nav>
+  </header>
+  <div class="toolbar"><span id="count"></span></div>
+  <div id="results"><div class="spinner"></div></div>
+</div>
+
+<!-- ── PLAYER BAR ── -->
+<div id="player-bar">
+
+  <div class="prog-row">
+    <span class="prog-time" id="time-cur">0:00</span>
+    <div class="progress-track" id="progress-track">
+      <div class="progress-rail">
+        <div class="progress-fill" id="progress-fill"></div>
+        <div class="progress-dot" id="progress-dot"></div>
+      </div>
+      <div class="ab-region" id="ab-region"></div>
+      <div class="ab-marker" id="ab-marker-a" data-label="A"></div>
+      <div class="ab-marker" id="ab-marker-b" data-label="B"></div>
+      <div class="prog-bubble" id="prog-bubble">0:00</div>
+    </div>
+    <span class="prog-time right" id="time-dur">0:00</span>
+  </div>
+
+  <div class="player-info-row">
+    <img class="player-thumb" id="player-thumb" src="" alt="">
+    <div class="player-meta">
+      <div class="player-title" id="player-title">—</div>
+      <div class="player-sub" id="player-sub"></div>
+    </div>
+    <button class="ab-btn" id="btn-ab-a" title="Set loop start (A)">A</button>
+    <button class="ab-btn" id="btn-ab-b" title="Set loop end (B)">B</button>
+    <a class="player-dl" id="btn-dl" href="#" download title="Download — A–B snippet and current tempo/pitch/effects are applied when active">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 16l-5-5 1.4-1.4 2.6 2.6V4h2v8.2l2.6-2.6L17 11zm-7 4v-2h14v2z"/></svg>
+      <span id="dl-text">DL</span>
+    </a>
+    <button class="eq-btn" id="btn-eq" title="Equalizer">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 20H8V4h2v16zm-4-4H4v-4h2v4zM16 8h-2V4h2v4zm-2 12h2v-8h-2v8zm6-10h-2V4h2v4zm0 8h-2v-4h2v4z"/></svg>
+      EQ
+    </button>
+  </div>
+
+  <div class="ctrl-row">
+    <button class="ctrl-btn" id="btn-prev" title="Previous">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+    </button>
+    <button class="ctrl-btn seek" id="btn-back" title="-10s">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.5 3a9 9 0 1 0 6.366 2.634L17.45 7.05A7 7 0 1 1 12.5 5V3z"/><path d="M12.5 3V8l-3.5-2.5L12.5 3z"/><text x="12" y="16" text-anchor="middle" font-size="6" fill="currentColor" font-family="sans-serif" font-weight="bold">10</text></svg>
+    </button>
+    <button class="ctrl-btn big" id="btn-play">
+      <svg id="icon-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+      <svg id="icon-pause" viewBox="0 0 24 24" fill="currentColor" style="display:none"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+    </button>
+    <button class="ctrl-btn seek" id="btn-fwd" title="+10s">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.5 3a9 9 0 1 1-6.366 2.634L6.55 7.05A7 7 0 1 0 11.5 5V3z"/><path d="M11.5 3V8l3.5-2.5L11.5 3z"/><text x="12" y="16" text-anchor="middle" font-size="6" fill="currentColor" font-family="sans-serif" font-weight="bold">10</text></svg>
+    </button>
+    <button class="ctrl-btn" id="btn-next" title="Next">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zm2.5-6 5.5 3.9V8.1L8.5 12zM16 6h2v12h-2z"/></svg>
+    </button>
+  </div>
+
+  <div class="sliders-row">
+    <div class="slider-row">
+      <span class="slider-label">TEMPO</span>
+      <input type="range" class="styled" id="sl-tempo" min="0.25" max="2.5" step="0.01" value="1">
+      <button class="reset-btn" data-target="sl-tempo" data-default="1">↺</button>
+      <span class="slider-val" id="val-tempo">1.00×</span>
+    </div>
+    <div class="slider-row">
+      <span class="slider-label">PITCH</span>
+      <input type="range" class="styled" id="sl-pitch" min="-24" max="24" step="0.1" value="0">
+      <button class="reset-btn" data-target="sl-pitch" data-default="0">↺</button>
+      <span class="slider-val" id="val-pitch">0 st</span>
+    </div>
+  </div>
+
+</div>
+
+<!-- ── EQ FULLSCREEN OVERLAY ── -->
+<div id="eq-overlay">
+  <div class="eq-overlay-header">
+    <div class="eq-overlay-title">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 20H8V4h2v16zm-4-4H4v-4h2v4zM16 8h-2V4h2v4zm-2 12h2v-8h-2v8zm6-10h-2V4h2v4zm0 8h-2v-4h2v4z"/></svg>
+      Equalizer
+    </div>
+    <button class="eq-close" id="eq-close">&#x2715;</button>
+  </div>
+  <div class="eq-body">
+    <div class="eq-presets-row">
+      <button class="eq-preset active" data-preset="flat">Flat</button>
+      <button class="eq-preset" data-preset="bass">Bass Boost</button>
+      <button class="eq-preset" data-preset="vocal">Vocal</button>
+      <button class="eq-preset" data-preset="presence">Presence</button>
+      <button class="eq-preset" data-preset="warm">Warm</button>
+      <button class="eq-preset" data-preset="rock">Rock</button>
+      <button class="eq-preset" data-preset="electronic">Electronic</button>
+      <button class="eq-preset" data-preset="loudness">Loudness</button>
+    </div>
+    <div class="eq-section-label">Room &amp; Space</div>
+    <div class="eq-fx-row" id="eq-fx-row">
+      <button class="eq-fx active" data-fx="none">Off</button>
+      <button class="eq-fx" data-fx="room">Room</button>
+      <button class="eq-fx" data-fx="studio">Studio</button>
+      <button class="eq-fx" data-fx="club">Club</button>
+      <button class="eq-fx" data-fx="hall">Concert Hall</button>
+      <button class="eq-fx" data-fx="cathedral">Cathedral</button>
+      <button class="eq-fx" data-fx="stadium">Stadium</button>
+      <button class="eq-fx" data-fx="plate">Plate</button>
+    </div>
+    <div class="eq-extra-row">
+      <div class="eq-extra">
+        <span class="slider-label">REVERB</span>
+        <input type="range" class="styled" id="eq-fx-mix" min="0" max="100" step="1" value="30">
+        <span class="slider-val" id="eq-fx-mix-val">30%</span>
+      </div>
+      <div class="eq-extra">
+        <span class="slider-label">STEREO WIDTH</span>
+        <input type="range" class="styled" id="eq-width" min="0" max="200" step="1" value="100">
+        <span class="slider-val" id="eq-width-val">100%</span>
+      </div>
+      <button class="eq-fx-toggle" id="eq-3d" title="Orbit the sound around your head in 3D (HRTF 8D audio)">8D ROTATE</button>
+    </div>
+    <div class="eq-extra-row">
+      <div class="eq-extra">
+        <span class="slider-label">PREAMP</span>
+        <input type="range" class="styled" id="eq-preamp" min="-12" max="12" step="0.5" value="0">
+        <span class="slider-val" id="eq-preamp-val">0.0</span>
+      </div>
+      <div class="eq-extra">
+        <span class="slider-label">BASS BOOST</span>
+        <input type="range" class="styled" id="eq-bass" min="0" max="18" step="0.5" value="0">
+        <span class="slider-val" id="eq-bass-val">0.0</span>
+      </div>
+      <button class="eq-reset-all" id="eq-reset-all">Reset all</button>
+    </div>
+    <div class="eq-graph">
+      <div class="eq-scale">
+        <span>+15</span>
+        <span class="zero">0 dB</span>
+        <span>−15</span>
+      </div>
+      <div class="eq-bands" id="eq-bands">
+        <!-- bands injected by JS -->
+      </div>
+    </div>
+  </div>
+</div>
+
+<audio id="audio" crossorigin="anonymous"></audio>
+
+<script>
+  const AUDIO_EXTS = new Set(['mp3','flac','wav','ogg','m4a','aac','opus','wma','aiff','alac']);
+  const THUMB_DIR = './thumbs/';
+
+  async function fetchSongs() {
+    try {
+      const res = await fetch('./files.json?t=' + Date.now());
+      if (!res.ok) throw new Error();
+      const files = await res.json();
+      return files
+        .filter(f => AUDIO_EXTS.has(f.split('.').pop().toLowerCase()))
+        .map(f => {
+          const parts = f.split('.');
+          const ext = parts.pop().toLowerCase();
+          const name = parts.join('.');
+          return { href: encodeURIComponent(f), name, ext, full: f };
+        });
+    } catch { return []; }
+  }
+
+  function thumbUrl(name) { return THUMB_DIR + encodeURIComponent(name) + '.jpg'; }
+  function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function highlight(text, q) {
+    if (!q) return esc(text);
+    const re = new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')})`, 'gi');
+    return esc(text).replace(re, '<mark style="background:var(--highlight);color:var(--accent);border-radius:2px;">$1</mark>');
+  }
+  function fmt(s) {
+    if (isNaN(s) || !isFinite(s)) return '0:00';
+    const m = Math.floor(s / 60), sec = Math.floor(s % 60);
+    return `${m}:${sec.toString().padStart(2,'0')}`;
+  }
+
+  function cardHtml(s, q, i) {
+    return `
+      <div class="song-card" data-index="${i}" style="animation-delay:${Math.min(i*20,400)}ms" tabindex="0">
+        <div class="thumb-wrap">
+          <img src="${thumbUrl(s.name)}" alt="" loading="lazy"
+            onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+          <div class="thumb-fallback" style="display:none">♪</div>
+          <div class="play-overlay"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div>
+          <span class="ext-badge">${esc(s.ext)}</span>
+        </div>
+        <div class="song-info">
+          <div class="song-name">${highlight(s.name, q)}</div>
+          <div class="song-sub">${esc(s.ext.toUpperCase())}</div>
+        </div>
+      </div>`;
+  }
+
+  function render(songs, q) {
+    const el = document.getElementById('results');
+    const countEl = document.getElementById('count');
+    if (!songs.length) {
+      countEl.textContent = '';
+      el.innerHTML = `<div class="empty"><span>🎵</span>${q ? 'No results for "'+esc(q)+'"' : 'No audio files found.'}</div>`;
+      return;
+    }
+    countEl.textContent = `${songs.length} track${songs.length !== 1 ? 's' : ''}`;
+    el.innerHTML = songs.map((s,i) => cardHtml(s,q,i)).join('');
+    el.querySelectorAll('.song-card').forEach(card => {
+      card.addEventListener('click', () => playSong(parseInt(card.dataset.index)));
+    });
+  }
+
+  // ── EQ CONFIG ──
+  // 10 octave bands, all peaking filters (Q ≈ 1.41 = 1-octave bandwidth, so neighbouring
+  // bands sum smoothly instead of leaving holes). Range is ±15 dB like a real graphic EQ.
+  const EQ_BANDS = [
+    { freq: 32,    q: 1.41, label: '32' },
+    { freq: 64,    q: 1.41, label: '64' },
+    { freq: 125,   q: 1.41, label: '125' },
+    { freq: 250,   q: 1.41, label: '250' },
+    { freq: 500,   q: 1.41, label: '500' },
+    { freq: 1000,  q: 1.41, label: '1k' },
+    { freq: 2000,  q: 1.41, label: '2k' },
+    { freq: 4000,  q: 1.41, label: '4k' },
+    { freq: 8000,  q: 1.41, label: '8k' },
+    { freq: 16000, q: 1.41, label: '16k' },
+  ];
+  const EQ_MIN = -15;
+  const EQ_MAX =  15;
+  // Presets are deliberately strong (a real EQ moves 10-12 dB, not 3-6 dB)
+  const EQ_PRESETS = {
+    flat:       [  0,   0,   0,   0,   0,   0,   0,   0,   0,   0],
+    bass:       [ 12,  11,   8,   4,   1,   0,   0,   0,   1,   2],
+    vocal:      [ -6,  -5,  -3,   2,   6,   8,   6,   3,   0,  -2],
+    presence:   [ -2,  -2,  -1,   0,   2,   5,   8,   7,   4,   1],
+    warm:       [  6,   7,   5,   2,   0,  -2,  -3,  -1,   2,   4],
+    rock:       [  8,   7,   4,   0,  -2,  -1,   2,   5,   6,   7],
+    electronic: [ 11,   9,   5,   0,  -2,   1,   3,   6,   8,  10],
+    loudness:   [ 10,   9,   5,   1,  -2,  -2,   0,   2,   5,   7],
+  };
+  const EQ_STORAGE_KEY = 'ytmp3_eq_gains';
+  const EQ_PREAMP_KEY  = 'ytmp3_eq_preamp';
+  const EQ_BASS_KEY    = 'ytmp3_eq_bassboost';
+  const EQ_BASS_FREQ   = 90;   // corner frequency of the extra bass-boost low-shelf
+
+  // ── SPACE / IMMERSION EFFECTS ──
+  // Convolution reverb from procedurally generated impulse responses, so the whole
+  // thing stays one self-contained file (no IR audio files to ship).
+  //   seconds  = RT60 of the tail (time it takes to fall by 60 dB)
+  //   onset    = how long the diffuse tail takes to bloom in (no hard echo start)
+  //   preDelay = silence before the first reflections reach the ear
+  //   bright   = one-pole low-pass coefficient at the start of the tail
+  //   damp     = coefficient the tail glides down to (highs die away first)
+  const FX_PRESETS = {
+    none:      { seconds: 0,   onset: 0,     preDelay: 0,     bright: 0.50, damp: 0.10 },
+    room:      { seconds: 0.8, onset: 0.010, preDelay: 0.010, bright: 0.55, damp: 0.16 },
+    studio:    { seconds: 1.2, onset: 0.016, preDelay: 0.014, bright: 0.64, damp: 0.20 },
+    club:      { seconds: 1.8, onset: 0.022, preDelay: 0.020, bright: 0.50, damp: 0.14 },
+    hall:      { seconds: 2.8, onset: 0.032, preDelay: 0.032, bright: 0.54, damp: 0.12 },
+    cathedral: { seconds: 4.6, onset: 0.048, preDelay: 0.050, bright: 0.44, damp: 0.07 },
+    stadium:   { seconds: 3.9, onset: 0.058, preDelay: 0.060, bright: 0.38, damp: 0.08 },
+    plate:     { seconds: 2.0, onset: 0.006, preDelay: 0.006, bright: 0.78, damp: 0.28 },
+  };
+  const FX_PRESET_KEY  = 'ytmp3_fx_space';
+  const FX_MIX_KEY     = 'ytmp3_fx_mix';
+  const FX_WIDTH_KEY   = 'ytmp3_fx_width';
+  const FX_ROTATE_KEY  = 'ytmp3_fx_rotate';
+  const FX_ROTATE_RATE = 0.09;   // Hz — one full orbit every ~11 s
+  const FX_RADIUS      = 1.4;    // metres — radius of the 8D orbit around the head
+  const FX_ORBIT_DIRS  = 8;      // HRTF kernels evenly spaced around the head (45° steps)
+  const FX_DEFAULT_MIX = 30;     // % wet
+
+  let fxSpace  = loadEnum(FX_PRESET_KEY, 'none', Object.keys(FX_PRESETS));
+  let fxMix    = loadEqNum(FX_MIX_KEY, FX_DEFAULT_MIX, 0, 100);
+  let fxWidth  = loadEqNum(FX_WIDTH_KEY, 100, 0, 200);
+  let fxRotate = loadEqNum(FX_ROTATE_KEY, 0, 0, 1) === 1;
+
+  // effect nodes (created lazily in initAudioCtx)
+  let fxConvolver = null, fxWetHP = null, fxDryNode = null, fxWetNode = null;
+  let fxSplitter  = null, fxMerger  = null, fxMidNode = null, fxSideNode = null;
+  let fxSideLNode = null, fxSideRNode = null;
+  let fxMonoSum = null, fxOutDryGain = null, fxOut8dGain = null;
+  let fxOrbitSum = null, fxOrbitBranches = [];   // convolver bank that renders the HRTF orbit
+  let fxOrbitReady = false, fxOrbitLoading = false;
+  let fxSwapTimer = 0;
+  const fxImpulseCache = new Map();
+
+  let eqFilters    = [];
+  let eqTrimNode   = null;
+  let eqPreampNode = null;
+  let eqBassNode   = null;
+  let fadeNode     = null;
+  let outLimiter   = null;
+  let eqGains      = loadEqGains();
+  let eqPreamp     = loadEqNum(EQ_PREAMP_KEY, 0, -12, 12);
+  let eqBassBoost  = loadEqNum(EQ_BASS_KEY, 0, 0, 18);
+
+  function loadEqGains() {
+    try {
+      const saved = localStorage.getItem(EQ_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length === EQ_BANDS.length)
+          return parsed.map(v => Math.max(EQ_MIN, Math.min(EQ_MAX, Number(v) || 0)));
+      }
+    } catch(e) {}
+    return EQ_PRESETS.flat.slice();
+  }
+
+  function loadEqNum(key, def, min, max) {
+    try {
+      const v = parseFloat(localStorage.getItem(key));
+      if (isFinite(v)) return Math.max(min, Math.min(max, v));
+    } catch(e) {}
+    return def;
+  }
+
+  function loadEnum(key, def, allowed) {
+    try {
+      const v = localStorage.getItem(key);
+      if (allowed.indexOf(v) !== -1) return v;
+    } catch(e) {}
+    return def;
+  }
+
+  // ── IMPULSE RESPONSE GENERATOR ──
+  // A believable room tail is dense, decorrelated noise that:
+  //   1. starts after a pre-delay (distance to the first wall),
+  //   2. blooms in over a few tens of ms — a tail that starts at full level is just a
+  //      delayed copy of the music (that is why the old IR sounded like an echo that
+  //      comb-filtered / "phased" against the dry signal),
+  //   3. decays exponentially over RT60, and
+  //   4. gets darker as it decays (air and wall absorption soak up the highs first).
+  // Independent noise per channel gives a wide, natural stereo tail, and there are no
+  // single-sample spike "reflections" (those are audible clicks / flanging echoes).
+  function makeImpulseResponse(ctx, cfg) {
+    const rate   = ctx.sampleRate;
+    const pre    = Math.max(0, Math.floor(rate * cfg.preDelay));
+    const length = Math.max(1, Math.floor(rate * cfg.seconds));
+    const buf    = ctx.createBuffer(2, pre + length, rate);
+
+    const kDecay = 6.907755278982137 / length;            // ln(1000): -60 dB at the end
+    const onset  = Math.max(1, Math.floor(rate * cfg.onset));
+    const bright = Math.min(0.95, Math.max(0.02, cfg.bright));
+    const damp   = Math.min(bright, Math.max(0.01, cfg.damp));
+
+    for (let ch = 0; ch < 2; ch++) {
+      const data = buf.getChannelData(ch);
+      let seed = (0x9e3779b9 ^ (ch * 0x85ebca6b)) >>> 0;
+      const rand = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return (seed / 2147483648) - 1;
+      };
+      let lp = 0;
+      // Everything is evaluated per 64-sample block and interpolated per sample, so the
+      // expensive exp/cos calls happen 64× less often while staying perfectly smooth.
+      const BLOCK = 64;
+      for (let i = 0; i < length; i += BLOCK) {
+        const n = Math.min(BLOCK, length - i);
+        // diffuse build-up: cosine swell from 0 → 1 over `onset` samples
+        const a0 = Math.min(1, i / onset),       a1 = Math.min(1, (i + n) / onset);
+        const w0 = 1 - Math.cos(a0 * Math.PI / 2), w1 = 1 - Math.cos(a1 * Math.PI / 2);
+        // exponential RT60 decay
+        const d0 = Math.exp(-kDecay * i),        d1 = Math.exp(-kDecay * (i + n));
+        // low-pass cutoff glides from bright → damp across the tail
+        const t0 = i / length,                   t1 = (i + n) / length;
+        const c0 = bright + (damp - bright) * t0, c1 = bright + (damp - bright) * t1;
+        for (let j = 0; j < n; j++) {
+          const u = j / n;
+          const coeff = c0 + (c1 - c0) * u;
+          lp += (rand() - lp) * coeff;
+          const env = (w0 + (w1 - w0) * u) * (d0 + (d1 - d0) * u);
+          data[pre + i + j] = lp * env;
+        }
+      }
+      // unit-energy normalisation per channel → wet level is predictable
+      let energy = 0;
+      for (let i = 0; i < data.length; i++) energy += data[i] * data[i];
+      if (energy > 0) {
+        const s = 1 / Math.sqrt(energy);
+        for (let i = 0; i < data.length; i++) data[i] *= s;
+      }
+    }
+    return buf;
+  }
+
+  function getImpulseFor(ctx, name) {
+    if (!ctx || name === 'none' || !FX_PRESETS[name]) return null;
+    const key = name + '@' + ctx.sampleRate;
+    if (!fxImpulseCache.has(key)) {
+      fxImpulseCache.set(key, makeImpulseResponse(ctx, FX_PRESETS[name]));
+    }
+    return fxImpulseCache.get(key);
+  }
+
+  function getImpulse(name) {
+    return getImpulseFor(audioCtx, name);
+  }
+
+  // ── HEADROOM / ANTI-CLIPPING ──
+  // The Web Audio graph itself runs in 32-bit float, but the sound card clips at ±1.0.
+  // A mastered track already peaks at ~0 dBFS, so ANY boost (EQ band, bass shelf,
+  // preamp, reverb dry+wet, stereo widening) can push it past 0 dBFS and hard-clip —
+  // that was the crackle. Instead of sitting on a compressor that squashes and
+  // distorts the mix, we measure the real worst-case gain of the chain (proper biquad
+  // magnitude response, not a guess) and fold it into a matching trim at the input.
+  // The result is clip-free by construction and completely transparent when flat.
+  function biquadGainDb(type, freq, q, gainDb, testFreq, rate) {
+    if (!gainDb) return 0;
+    const A    = Math.pow(10, gainDb / 40);
+    const w0   = 2 * Math.PI * freq / rate;
+    const cos0 = Math.cos(w0), sin0 = Math.sin(w0);
+    let b0, b1, b2, a0, a1, a2;
+    if (type === 'peaking') {
+      const alpha = sin0 / (2 * q);
+      b0 = 1 + alpha * A;  b1 = -2 * cos0;  b2 = 1 - alpha * A;
+      a0 = 1 + alpha / A;  a1 = -2 * cos0;  a2 = 1 - alpha / A;
+    } else {                                    // lowshelf (Web Audio's fixed slope)
+      const alpha = sin0 / 2 * Math.SQRT2;
+      const sA    = Math.sqrt(A);
+      const t     = (A - 1) * cos0;
+      b0 =  A * ((A + 1) - t + 2 * sA * alpha);
+      b1 =  2 * A * ((A - 1) - (A + 1) * cos0);
+      b2 =  A * ((A + 1) - t - 2 * sA * alpha);
+      a0 =         (A + 1) + t + 2 * sA * alpha;
+      a1 =   -2 * ((A - 1) + (A + 1) * cos0);
+      a2 =         (A + 1) + t - 2 * sA * alpha;
+    }
+    const w  = 2 * Math.PI * testFreq / rate;
+    const c1 = Math.cos(-w), c2 = Math.cos(-2 * w);
+    const s1 = Math.sin(-w), s2 = Math.sin(-2 * w);
+    const nr = b0 + b1 * c1 + b2 * c2, ni = b1 * s1 + b2 * s2;
+    const dr = a0 + a1 * c1 + a2 * c2, di = a1 * s1 + a2 * s2;
+    const mag = Math.sqrt((nr * nr + ni * ni) / (dr * dr + di * di)) || 1e-12;
+    return 20 * Math.log10(mag);
+  }
+
+  // worst-case boost (dB) of the 10 peaking bands + bass shelf over a log frequency grid.
+  // Each band's curve is cached and only recomputed when that band's gain changes, so
+  // dragging a slider costs a few thousand adds instead of a few thousand trig calls.
+  const HR_POINTS = 160;
+  const HR_FREQS  = (() => {
+    const arr = new Float64Array(HR_POINTS);
+    const fMin = 20, fMax = 20000;
+    for (let k = 0; k < HR_POINTS; k++) arr[k] = fMin * Math.pow(fMax / fMin, k / (HR_POINTS - 1));
+    return arr;
+  })();
+  const hrBandCache = [];
+  let hrBassCache = null, hrBassCacheGain = NaN, hrRate = 0;
+
+  function maxEqBoostDb(rate) {
+    if (rate !== hrRate) {                 // new/changed audio context → recompute all
+      hrRate = rate;
+      hrBandCache.length = 0;
+      hrBassCache = null;
+    }
+    for (let i = 0; i < EQ_BANDS.length; i++) {
+      if (!hrBandCache[i]) {
+        const arr = new Float32Array(HR_POINTS);
+        for (let p = 0; p < HR_POINTS; p++) {
+          arr[p] = biquadGainDb('peaking', EQ_BANDS[i].freq, EQ_BANDS[i].q, eqGains[i], HR_FREQS[p], rate);
+        }
+        hrBandCache[i] = arr;
+      }
+    }
+    if (!hrBassCache || hrBassCacheGain !== eqBassBoost) {
+      hrBassCache = new Float32Array(HR_POINTS);
+      for (let p = 0; p < HR_POINTS; p++) {
+        hrBassCache[p] = biquadGainDb('lowshelf', EQ_BASS_FREQ, 0.7071, eqBassBoost, HR_FREQS[p], rate);
+      }
+      hrBassCacheGain = eqBassBoost;
+    }
+    let maxDb = 0;
+    for (let k = 0; k < HR_POINTS; k++) {
+      let db = hrBassCache[k];
+      for (let i = 0; i < EQ_BANDS.length; i++) db += hrBandCache[i][k];
+      if (db > maxDb) maxDb = db;
+    }
+    return maxDb;
+  }
+
+  // total trim applied before the EQ so nothing in the chain can exceed 0 dBFS
+  function computeHeadroomTrim(rate) {
+    rate = rate || (audioCtx ? audioCtx.sampleRate : 48000);
+    const chainDb = eqPreamp + maxEqBoostDb(rate);        // preamp = make-up gain
+    const eqLin   = chainDb > 0 ? Math.pow(10, chainDb / 20) : 1;
+    const mix     = fxSpace === 'none' ? 0 : fxMix / 100;
+    const dryLin  = Math.cos(mix * Math.PI / 2);
+    const wetLin  = Math.sin(mix * Math.PI / 2);
+    const widLin  = Math.max(1, fxWidth / 100);           // exact bound for M ± w·S
+    // dry runs through the widener (stereo out) and, when 8D is on, through the HRTF
+    // orbit too — allow extra margin there since a near-ear HRTF peak can exceed 1,
+    // and the cross-fade between two kernels can sum up to ~7% above a single kernel.
+    // The reverb tail bypasses both the widener and the orbit (it is ambient stereo).
+    const fxLin   = dryLin * widLin * (fxRotate ? 1.5 : 1) + wetLin;
+    return 1 / (eqLin * fxLin);
+  }
+
+  function applyHeadroom() {
+    if (eqTrimNode) smoothParam(eqTrimNode.gain, computeHeadroomTrim());
+  }
+
+  // ── EFFECT PARAM APPLICATION ──
+  function applyFxMix() {
+    if (!fxDryNode || !fxWetNode) return;
+    const mix = fxSpace === 'none' ? 0 : fxMix / 100;
+    // equal-power dry/wet crossfade keeps the level steady as the mix moves
+    smoothParam(fxDryNode.gain, Math.cos(mix * Math.PI / 2));
+    smoothParam(fxWetNode.gain, Math.sin(mix * Math.PI / 2));
+    applyHeadroom();
+  }
+
+  function applyFxWidth() {
+    if (!fxSideLNode || !fxSideRNode) return;
+    const w = fxWidth / 100;
+    smoothParam(fxSideLNode.gain,  w);
+    smoothParam(fxSideRNode.gain, -w);
+    applyHeadroom();
+  }
+
+  function applyFxRotate() {
+    if (!fxOutDryGain || !fxOut8dGain) return;
+    // crossfade the DRY bus between the plain stereo mix and the HRTF orbit. HRTF
+    // colours even a centred source, so "8D off" bypasses the orbit completely.
+    // The orbit kernels are captured asynchronously (prepareFxOrbit): until the bank
+    // is wired the dry bus stays on, so 8D can never end up playing silence.
+    // The reverb tail is wired straight to the output (never through the orbit),
+    // so Room & Space keeps playing exactly the same whatever the 8D switch does.
+    const on = fxRotate && fxOrbitReady;
+    smoothParam(fxOutDryGain.gain, on ? 0 : 1);
+    smoothParam(fxOut8dGain.gain,  on ? 1 : 0);
+  }
+
+  // ── EFFECT STATE SETTERS ──
+  function updateFxUI() {
+    document.querySelectorAll('.eq-fx').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.fx === fxSpace);
+    });
+    const btn3d = document.getElementById('eq-3d');
+    if (btn3d) btn3d.classList.toggle('active', fxRotate);
+  }
+
+  function setFxSpace(name) {
+    if (!FX_PRESETS[name]) return;
+    const changed = name !== fxSpace;
+    fxSpace = name;
+    updateFxUI();
+    try { localStorage.setItem(FX_PRESET_KEY, name); } catch(e) {}
+    if (!fxConvolver) { applyFxMix(); return; }
+    if (name === 'none' || !changed) { applyFxMix(); return; }
+    // keep the last impulse loaded when switching Off — the wet gain fades to zero
+    // smoothly instead of chopping the reverb tail mid-air.
+    // When actually changing space, dip the wet gain to zero, swap the impulse, then
+    // let applyFxMix fade back in: swapping a convolver buffer while it is audible
+    // chops the tail and clicks.
+    const buf = getImpulse(name);
+    if (fxWetNode) smoothParam(fxWetNode.gain, 0);
+    applyHeadroom();
+    clearTimeout(fxSwapTimer);
+    fxSwapTimer = setTimeout(() => {
+      if (!fxConvolver || fxSpace !== name) return;
+      fxConvolver.buffer = buf;
+      applyFxMix();
+    }, 70);
+  }
+
+  function setFxMix(v, fromUI) {
+    fxMix = v;
+    applyFxMix();
+    eqFxMixVal.textContent = Math.round(v) + '%';
+    if (fromUI) eqFxMixEl.value = v;
+    try { localStorage.setItem(FX_MIX_KEY, String(v)); } catch(e) {}
+  }
+
+  function setFxWidth(v, fromUI) {
+    fxWidth = v;
+    applyFxWidth();
+    eqWidthVal.textContent = Math.round(v) + '%';
+    if (fromUI) eqWidthEl.value = v;
+    try { localStorage.setItem(FX_WIDTH_KEY, String(v)); } catch(e) {}
+  }
+
+  function setFxRotate(on) {
+    fxRotate = !!on;
+    // no-op once the kernels are loaded; skipped before the audio graph exists
+    // (initAudioCtx() prepares them — and 'audioCtx' is still in its temporal dead
+    // zone during the startup call below, so it must not be touched here yet)
+    if (fxRotate && fxOut8dGain) prepareFxOrbit();
+    applyFxRotate();
+    applyHeadroom();          // HRTF orbit margin only applies while 8D is on
+    updateFxUI();
+    try { localStorage.setItem(FX_ROTATE_KEY, fxRotate ? '1' : '0'); } catch(e) {}
+  }
+
+  // Starting point laid down when 8D is switched ON: flat EQ, Concert Hall at the
+  // default 30 % wet, 100 % stereo width. Everything stays editable afterwards
+  // (the user's tweaks are saved and survive reloads — this only runs on the
+  // off→on click, never when a saved state is restored at startup).
+  function apply8dDefaults() {
+    applyPreset('flat');
+    setFxSpace('hall');
+    setFxMix(FX_DEFAULT_MIX, true);
+    setFxWidth(100, true);
+  }
+
+  function saveEqGains() {
+    try { localStorage.setItem(EQ_STORAGE_KEY, JSON.stringify(eqGains)); } catch(e) {}
+  }
+
+  function bandLabel(v) { return (v > 0 ? '+' : '') + v.toFixed(1); }
+
+  function setBandGain(i, v, fromUI) {
+    eqGains[i] = v;
+    if (hrBandCache[i] !== undefined) hrBandCache[i] = null;   // invalidate cached curve
+    if (eqFilters[i]) smoothParam(eqFilters[i].gain, v);
+    const val = document.getElementById(`eq-val-${i}`);
+    const sl  = document.getElementById(`eq-sl-${i}`);
+    if (val) {
+      val.textContent = bandLabel(v);
+      val.classList.toggle('boost', v >  0.01);
+      val.classList.toggle('cut',   v < -0.01);
+    }
+    if (sl && fromUI) sl.value = v;
+    saveEqGains();
+    applyHeadroom();
+  }
+
+  function buildEqBandsUI() {
+    const container = document.getElementById('eq-bands');
+    container.innerHTML = '';
+    EQ_BANDS.forEach((band, i) => {
+      const gain = eqGains[i];
+      const div = document.createElement('div');
+      div.className = 'eq-band';
+      div.innerHTML = `
+        <div class="eq-band-val${gain > 0.01 ? ' boost' : (gain < -0.01 ? ' cut' : '')}" id="eq-val-${i}">${bandLabel(gain)}</div>
+        <div class="eq-slider-wrap">
+          <input type="range" class="eq-slider" id="eq-sl-${i}"
+            min="${EQ_MIN}" max="${EQ_MAX}" step="0.5" value="${gain}">
+        </div>
+        <div class="eq-band-label">${band.label}</div>
+      `;
+      container.appendChild(div);
+      const sl = document.getElementById(`eq-sl-${i}`);
+      sl.addEventListener('input', e => {
+        setBandGain(i, parseFloat(e.target.value), false);
+        updatePresetHighlight();
+      });
+      // double-click / double-tap a single band to reset it to 0 dB
+      sl.addEventListener('dblclick', () => {
+        setBandGain(i, 0, true);
+        updatePresetHighlight();
+      });
+    });
+  }
+
+  function updatePresetHighlight() {
+    document.querySelectorAll('.eq-preset').forEach(btn => {
+      const preset = EQ_PRESETS[btn.dataset.preset];
+      const match = preset && preset.every((v, i) => Math.abs(v - eqGains[i]) < 0.01);
+      btn.classList.toggle('active', match);
+    });
+  }
+
+  function applyPreset(name) {
+    const vals = EQ_PRESETS[name];
+    if (!vals) return;
+    vals.forEach((v, i) => setBandGain(i, v, true));
+    updatePresetHighlight();
+  }
+
+  document.querySelectorAll('.eq-preset').forEach(btn => {
+    btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+  });
+
+  // ── PREAMP / BASS BOOST / SPACE EFFECTS / RESET ──
+  const eqPreampEl  = document.getElementById('eq-preamp');
+  const eqPreampVal = document.getElementById('eq-preamp-val');
+  eqPreampEl.title  = 'Make-up gain — boosts are auto-trimmed so the chain never clips';
+  const eqBassEl    = document.getElementById('eq-bass');
+  const eqBassVal   = document.getElementById('eq-bass-val');
+  const eqFxMixEl   = document.getElementById('eq-fx-mix');
+  const eqFxMixVal  = document.getElementById('eq-fx-mix-val');
+  const eqWidthEl   = document.getElementById('eq-width');
+  const eqWidthVal  = document.getElementById('eq-width-val');
+  const eq3dBtn     = document.getElementById('eq-3d');
+
+  function setPreamp(v, fromUI) {
+    eqPreamp = v;
+    if (eqPreampNode) smoothParam(eqPreampNode.gain, Math.pow(10, v / 20));
+    eqPreampVal.textContent = bandLabel(v);
+    if (fromUI) eqPreampEl.value = v;
+    applyHeadroom();
+    try { localStorage.setItem(EQ_PREAMP_KEY, String(v)); } catch(e) {}
+  }
+
+  function setBassBoost(v, fromUI) {
+    eqBassBoost = v;
+    if (eqBassNode) smoothParam(eqBassNode.gain, v);
+    eqBassVal.textContent = bandLabel(v);
+    if (fromUI) eqBassEl.value = v;
+    applyHeadroom();
+    try { localStorage.setItem(EQ_BASS_KEY, String(v)); } catch(e) {}
+  }
+
+  eqPreampEl.addEventListener('input', e => setPreamp(parseFloat(e.target.value), false));
+  eqBassEl.addEventListener('input',   e => setBassBoost(parseFloat(e.target.value), false));
+
+  document.getElementById('eq-reset-all').addEventListener('click', () => {
+    applyPreset('flat');
+    setPreamp(0, true);
+    setBassBoost(0, true);
+    setFxSpace('none');
+    setFxMix(FX_DEFAULT_MIX, true);
+    setFxWidth(100, true);
+    setFxRotate(false);
+  });
+
+  // EQ UI init
+  buildEqBandsUI();
+  updatePresetHighlight();
+  setPreamp(eqPreamp, true);
+  setBassBoost(eqBassBoost, true);
+
+  // ── SPACE / IMMERSION UI ──
+  document.querySelectorAll('.eq-fx').forEach(btn => {
+    btn.addEventListener('click', () => setFxSpace(btn.dataset.fx));
+  });
+  eqFxMixEl.addEventListener('input', e => setFxMix(parseFloat(e.target.value), false));
+  eqWidthEl.addEventListener('input', e => setFxWidth(parseFloat(e.target.value), false));
+  eq3dBtn.addEventListener('click', () => {
+    const on = !fxRotate;
+    setFxRotate(on);
+    if (on) apply8dDefaults();
+  });
+
+  setFxMix(fxMix, true);
+  setFxWidth(fxWidth, true);
+  setFxRotate(fxRotate);
+  updateFxUI();
+
+  // ── AUDIO + WEB AUDIO ──
+  const audio = document.getElementById('audio');
+  let audioCtx, mediaSource;
+  let tempoRate = 1.0;
+  let pitchSemitones = 0;
+
+  // Smooth AudioParams so dragging a slider doesn't click / zipper-noise.
+  function smoothParam(param, value) {
+    if (!audioCtx) { param.value = value; return; }
+    const t = audioCtx.currentTime;
+    try {
+      param.cancelScheduledValues(t);
+      param.setTargetAtTime(value, t, 0.02);
+    } catch (e) { param.value = value; }
+  }
+
+  // Final safety limiter shared by the live player and the offline download
+  // renderer: linear below 0.85, then a smooth tanh knee capped at 0.98.
+  function createLimiterNode(ctx) {
+    const lim = ctx.createWaveShaper();
+    const N = 4097, knee = 0.85, head = 0.98 - knee, cur = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      const x = -1 + 2 * i / (N - 1), a = Math.abs(x);
+      const y = a <= knee ? a : knee + head * Math.tanh((a - knee) / head);
+      cur[i] = x < 0 ? -y : y;
+    }
+    lim.curve = cur;
+    lim.channelCount = 2;
+    lim.channelCountMode = 'explicit';
+    return lim;
+  }
+
+  function initAudioCtx() {
+    if (audioCtx) {
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(()=>{});
+      return;
+    }
+    // 'playback' asks Chrome for a large output buffer instead of the tiny
+    // interactive/low-latency one. Over Bluetooth (A2DP adds jitter and the BT
+    // stack needs longer write windows) the small buffer keeps underrunning,
+    // which is heard as crackle/stutter. Falls back to the default if the
+    // latency hint constructor options are not supported.
+    try {
+      audioCtx  = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });
+    } catch (e) {
+      audioCtx  = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    mediaSource = audioCtx.createMediaElementSource(audio);
+
+    // ── chain: source → fade-in → headroom trim → preamp → 10 EQ bands → bass boost
+    //           → dry bus: mid/side width → stereo out / HRTF 8D orbit
+    //           → reverb send: high-pass → convolver → wet out (always stereo) ──
+    fadeNode = audioCtx.createGain();
+    fadeNode.gain.value = 0;            // faded up once playback actually starts
+
+    eqTrimNode = audioCtx.createGain();
+    eqTrimNode.gain.value = computeHeadroomTrim();
+
+    eqPreampNode = audioCtx.createGain();
+    eqPreampNode.gain.value = Math.pow(10, eqPreamp / 20);
+
+    eqFilters = EQ_BANDS.map((band, i) => {
+      const f = audioCtx.createBiquadFilter();
+      f.type            = 'peaking';
+      f.frequency.value = band.freq;
+      f.Q.value         = band.q;
+      f.gain.value      = eqGains[i];
+      return f;
+    });
+
+    eqBassNode = audioCtx.createBiquadFilter();
+    eqBassNode.type            = 'lowshelf';
+    eqBassNode.frequency.value = EQ_BASS_FREQ;
+    eqBassNode.gain.value      = eqBassBoost;
+
+    // ── SPACE / IMMERSION EFFECTS ──
+    fxConvolver = audioCtx.createConvolver();
+    fxConvolver.normalize = false;      // IRs are energy-normalised when generated
+    fxConvolver.buffer    = getImpulse(fxSpace);
+
+    // the reverb send is high-passed so bass energy doesn't turn the tail into mud
+    fxWetHP = audioCtx.createBiquadFilter();
+    fxWetHP.type            = 'highpass';
+    fxWetHP.frequency.value = 180;
+    fxWetHP.Q.value         = 0.707;
+
+    fxDryNode = audioCtx.createGain();
+    fxDryNode.channelCount          = 2;   // force a stereo bus so the widener
+    fxDryNode.channelCountMode      = 'explicit';   // also works with mono sources
+    fxDryNode.channelInterpretation = 'speakers';
+    fxWetNode = audioCtx.createGain();
+
+    // mid/side stereo widener: L' = M + w·S, R' = M − w·S  (w = 100% → untouched)
+    fxSplitter  = audioCtx.createChannelSplitter(2);
+    fxMerger    = audioCtx.createChannelMerger(2);
+    fxMidNode   = audioCtx.createGain();
+    fxSideNode  = audioCtx.createGain();
+    fxSideLNode = audioCtx.createGain();
+    fxSideRNode = audioCtx.createGain();
+    const lToMid  = audioCtx.createGain(); lToMid.gain.value  =  0.5;
+    const rToMid  = audioCtx.createGain(); rToMid.gain.value  =  0.5;
+    const lToSide = audioCtx.createGain(); lToSide.gain.value =  0.5;
+    const rToSide = audioCtx.createGain(); rToSide.gain.value = -0.5;
+
+    // ── 8D ORBIT ──
+    // A moving PannerNode cannot do this cleanly: Chromium's HRTF panner is k-rate and
+    // steps through a fixed table of HRTF kernels every 1.875° of azimuth (linear
+    // cross-fade over ~43 ms), and each kernel switch leaves a faint periodic tick
+    // ("tapping") while the source circles the head. Instead we capture the browser's
+    // own HRTF impulse responses once at FX_ORBIT_DIRS fixed azimuths (static panner →
+    // click-free), convolve the mono dry bus with every kernel in parallel, and
+    // cross-fade the convolver outputs with smooth audio-rate weights — see
+    // prepareFxOrbit(). HRTF adds inter-aural delay, head shadow and pinna cues that
+    // make front/back audible, so the sound really orbits the head.
+    fxMonoSum = audioCtx.createGain();          // HRTF needs a mono source
+    fxMonoSum.channelCount          = 1;
+    fxMonoSum.channelCountMode      = 'explicit';
+    fxMonoSum.channelInterpretation = 'speakers';
+
+    fxOrbitSum   = audioCtx.createGain();       // sum of the weighted HRTF kernels
+    fxOutDryGain = audioCtx.createGain();       // plain stereo bypass (8D off)
+    fxOut8dGain  = audioCtx.createGain();       // HRTF orbit output (8D on)
+
+    // ── wire the chain ──
+    mediaSource.connect(fadeNode);
+    fadeNode.connect(eqTrimNode);
+    eqTrimNode.connect(eqPreampNode);
+    let node = eqPreampNode;
+    eqFilters.forEach(f => { node.connect(f); node = f; });
+    node.connect(eqBassNode);
+
+    // dry path + reverb send (high-pass → convolver → wet gain)
+    eqBassNode.connect(fxDryNode);
+    eqBassNode.connect(fxWetHP);
+    fxWetHP.connect(fxConvolver);
+    fxConvolver.connect(fxWetNode);
+
+    // widener on the dry bus: L' = M + w·S, R' = M − w·S
+    fxDryNode.connect(fxSplitter);
+    fxSplitter.connect(lToMid,  0, 0); lToMid.connect(fxMidNode);
+    fxSplitter.connect(rToMid,  1, 0); rToMid.connect(fxMidNode);
+    fxSplitter.connect(lToSide, 0, 0); lToSide.connect(fxSideNode);
+    fxSplitter.connect(rToSide, 1, 0); rToSide.connect(fxSideNode);
+    fxMidNode.connect(fxMerger, 0, 0);
+    fxMidNode.connect(fxMerger, 0, 1);
+    fxSideNode.connect(fxSideLNode); fxSideLNode.connect(fxMerger, 0, 0);
+    fxSideNode.connect(fxSideRNode); fxSideRNode.connect(fxMerger, 0, 1);
+
+    // ── final safety limiter ──
+    // Everything that reaches the speakers goes through one WaveShaper: linear
+    // below 0.85, then a smooth tanh knee that can never exceed 0.98. A full-scale
+    // master + the HRTF near-ear peak + the reverb tail can briefly sum past 1.0
+    // (measured 1.15 on a hot track), which hard-clips at the DAC and is heard as
+    // crackle. The curve is transparent for normal levels.
+    outLimiter = createLimiterNode(audioCtx);
+    outLimiter.connect(audioCtx.destination);
+
+    // stereo dry out (8D off)
+    fxMerger.connect(fxOutDryGain);
+    fxOutDryGain.connect(outLimiter);
+
+    // 8D orbit out (HRTF needs a mono source): mono sum → kernel bank → orbit gain.
+    // prepareFxOrbit() wires the bank into fxMonoSum/fxOrbitSum as soon as the HRTF
+    // impulse responses have been captured.
+    fxMerger.connect(fxMonoSum);
+    fxOrbitSum.connect(fxOut8dGain);
+    fxOut8dGain.connect(outLimiter);
+
+    // the reverb tail stays a wide, static stereo ambience around the listener: it
+    // bypasses the widener and the 8D orbit, so Room & Space is never coloured,
+    // mono-collapsed or switched off while 8D is running.
+    fxWetNode.connect(outLimiter);
+
+    // push the saved slider positions into the freshly built graph
+    applyHeadroom();
+    applyFxMix();
+    applyFxWidth();
+    applyFxRotate();
+    prepareFxOrbit();          // capture the HRTF kernels in the background
+
+    audioCtx.resume().catch(()=>{});
+  }
+
+  // ── 8D HRTF KERNEL BANK ──
+  // The orbit is a ring of FX_ORBIT_DIRS fixed HRTF impulse responses captured from
+  // the browser's own PannerNode (HRTF model): a source that never moves never
+  // switches kernels, so each capture is click-free. At runtime the convolver
+  // outputs are cross-faded with smooth periodic weights:
+  //   * direction i peaks when the orbit angle θ(t) = 2π·FX_ROTATE_RATE·t reaches
+  //     2π·i/K and falls to zero one direction-step away (cosine bump);
+  //   * the weights are Fourier-synthesised into PeriodicWave oscillators, so they
+  //     run at audio rate on the audio thread — sample-accurate, no JS timers, and
+  //     they keep orbiting when the tab is in the background (timers would freeze);
+  //   * neighbouring kernels are blended with a slightly power-compensated law
+  //     (fxOrbitBump): plain linear interpolation dips ~3 dB on broadband material,
+  //     equal-power sums bump ~3 dB on bass; this tracks the native panner's own
+  //     loudness within ~1 dB.
+  function fxOrbitBump(d) {                    // d = distance to the direction, in steps
+    if (d >= 1) return 0;
+    const a = 1 - d;
+    return a / Math.sqrt(a * a + d * d + 1.4 * d * a);
+  }
+
+  // Fourier coefficients of the direction-0 weight over one lap (2π·FX_ROTATE_RATE),
+  // then phase-shifted copies for every direction. Chromium drops a PeriodicWave's DC
+  // coefficient (real[0]) and normalises the wave unless told otherwise, so the DC
+  // part is returned separately (it becomes the gain node's intrinsic value) and the
+  // waves are created with disableNormalization.
+  function makeOrbitWaves(K, harmonics) {
+    const M = 2048;
+    const a = new Float64Array(harmonics + 1), b = new Float64Array(harmonics + 1);
+    for (let n = 0; n <= harmonics; n++) {
+      let sa = 0, sb = 0;
+      for (let m = 0; m < M; m++) {
+        const u = (m + 0.5) / M;
+        const s = K * u, d = Math.min(s, K - s);
+        const w = fxOrbitBump(d);
+        const ang = 2 * Math.PI * n * u;
+        sa += w * Math.cos(ang);
+        sb += w * Math.sin(ang);
+      }
+      a[n] = (n === 0 ? 1 : 2) * sa / M;
+      b[n] = (n === 0 ? 0 : 2) * sb / M;
+    }
+    const waves = [];
+    for (let i = 0; i < K; i++) {
+      const real = new Float32Array(harmonics + 1);
+      const imag = new Float32Array(harmonics + 1);
+      for (let n = 1; n <= harmonics; n++) {
+        const ph = -2 * Math.PI * n * i / K;   // wave i peaks one step after wave i-1
+        const c = Math.cos(ph), s = Math.sin(ph);
+        real[n] =  a[n] * c + b[n] * s;
+        imag[n] =  b[n] * c - a[n] * s;
+      }
+      waves.push({ real, imag });
+    }
+    return { waves, dc: a[0] };
+  }
+
+  // One static HRTF impulse response from the browser's panner at azimuth `ang`.
+  async function captureHrtfKernel(OfflineCtor, sr, ang) {
+    const CAP = 2048;
+    const off = new OfflineCtor(2, CAP, sr);
+    const imp = off.createBuffer(1, 1, sr);
+    imp.getChannelData(0)[0] = 1;
+    const src = off.createBufferSource();
+    src.buffer = imp;
+    const p = off.createPanner();
+    p.panningModel  = 'HRTF';
+    p.distanceModel = 'inverse';
+    p.refDistance   = FX_RADIUS;
+    p.maxDistance   = 10000;
+    p.rolloffFactor = 0;
+    p.positionX.value = FX_RADIUS * Math.sin(ang);
+    p.positionY.value = 0;
+    p.positionZ.value = -FX_RADIUS * Math.cos(ang);
+    src.connect(p);
+    p.connect(off.destination);
+    src.start(0);
+    const buf = await off.startRendering();
+    return [buf.getChannelData(0).slice(), buf.getChannelData(1).slice()];
+  }
+
+  // Captured HRTF kernels are reusable across contexts at the same sample rate,
+  // so the offline download renderer can share the live player's capture.
+  const hrtfKernelCache   = new Map();   // sr -> { kernels: [[ch0,ch1],...], len }
+  const hrtfKernelPending = new Map();   // sr -> Promise
+
+  async function captureOrbitKernels(sr) {
+    const OfflineCtor = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!OfflineCtor) return null;
+    const K = FX_ORBIT_DIRS;
+    // The browser loads its HRTF database lazily: until it is ready, the panner
+    // falls back to unprocessed pass-through (the impulse sits at sample 0). Wait
+    // until the panner actually filters before trusting the kernels.
+    let kernels = null;
+    for (let attempt = 0; attempt < 50 && !kernels; attempt++) {
+      const ks = [];
+      for (let i = 0; i < K; i++) ks.push(await captureHrtfKernel(OfflineCtor, sr, 2 * Math.PI * i / K));
+      if (Math.abs(ks[0][0][0]) < 0.2 && Math.abs(ks[0][1][0]) < 0.2) kernels = ks;
+      else await new Promise(r => setTimeout(r, 100));
+    }
+    if (!kernels) return null;
+    // trim the common leading latency (FFT + inter-aural delay) and size the
+    // kernel buffers to the captured impulse response
+    let first = Infinity, last = -1;
+    for (const k of kernels) for (const ch of k) for (let i = 0; i < ch.length; i++) {
+      if (Math.abs(ch[i]) > 1e-4) { if (i < first) first = i; if (i > last) last = i; }
+    }
+    const trim = Math.max(0, first - 8);
+    let len = 1;
+    while (len < last - trim + 1 + 64) len <<= 1;
+    const trimmed = kernels.map(k => k.map(ch => {
+      const dst = new Float32Array(len);
+      for (let j = 0; j < len; j++) dst[j] = (trim + j < ch.length) ? ch[trim + j] : 0;
+      for (let j = Math.max(0, len - 32); j < len; j++) dst[j] *= (len - j) / 32;  // fade the cut tail
+      return dst;
+    }));
+    return { kernels: trimmed, len };
+  }
+
+  function getOrbitKernels(sr) {
+    if (hrtfKernelCache.has(sr)) return Promise.resolve(hrtfKernelCache.get(sr));
+    if (hrtfKernelPending.has(sr)) return hrtfKernelPending.get(sr);
+    const p = captureOrbitKernels(sr).then(res => {
+      hrtfKernelPending.delete(sr);
+      if (res) hrtfKernelCache.set(sr, res);
+      return res;
+    }, err => {
+      hrtfKernelPending.delete(sr);
+      throw err;
+    });
+    hrtfKernelPending.set(sr, p);
+    return p;
+  }
+
+  function prepareFxOrbit() {
+    if (!audioCtx || fxOrbitReady || fxOrbitLoading) return;
+    if (!(window.OfflineAudioContext || window.webkitOfflineAudioContext)) return;
+    fxOrbitLoading = true;
+    (async () => {
+      try {
+        const sr = audioCtx.sampleRate;
+        const K  = FX_ORBIT_DIRS;
+        const orb = await getOrbitKernels(sr);
+        if (!orb) return;
+        const { waves, dc } = makeOrbitWaves(K, 128);
+        // every weight oscillator starts at the same instant → phases stay locked and
+        // the orbit starts in front of the listener (direction 0)
+        const t0 = audioCtx.currentTime + 0.05;
+        for (let i = 0; i < K; i++) {
+          const buf = audioCtx.createBuffer(2, orb.len, sr);
+          for (let ch = 0; ch < 2; ch++) buf.getChannelData(ch).set(orb.kernels[i][ch]);
+          const conv = audioCtx.createConvolver();
+          conv.normalize = false;
+          conv.buffer    = buf;
+          const wg = audioCtx.createGain();
+          wg.gain.value = dc;                    // DC part of the weight (PeriodicWave has none)
+          const wo = audioCtx.createOscillator();
+          wo.setPeriodicWave(audioCtx.createPeriodicWave(waves[i].real, waves[i].imag,
+                                                         { disableNormalization: true }));
+          wo.frequency.value = FX_ROTATE_RATE;
+          wo.connect(wg.gain);
+          wo.start(t0);
+          fxMonoSum.connect(conv);
+          conv.connect(wg);
+          wg.connect(fxOrbitSum);
+          fxOrbitBranches.push({ conv, wg, wo });
+        }
+        fxOrbitReady = true;
+        applyFxRotate();                         // fade in if 8D was already switched on
+      } catch (e) {
+        // leave the dry stereo path in place if anything goes wrong
+      } finally {
+        fxOrbitLoading = false;
+      }
+    })();
+  }
+
+  // EQ overlay toggle (defined after initAudioCtx so the call is safe)
+  const eqOverlay = document.getElementById('eq-overlay');
+  const btnEq     = document.getElementById('btn-eq');
+  let eqOpen = false;
+
+  function openEq() {
+    eqOpen = true;
+    eqOverlay.classList.add('open');
+    btnEq.classList.add('active');
+    initAudioCtx(); // ensure filters exist even before play is pressed
+  }
+  function closeEq() {
+    eqOpen = false;
+    eqOverlay.classList.remove('open');
+    btnEq.classList.remove('active');
+    // audio keeps playing untouched — overlay is purely visual
+  }
+
+  btnEq.addEventListener('click', () => eqOpen ? closeEq() : openEq());
+  document.getElementById('eq-close').addEventListener('click', closeEq);
+  // Esc key also closes
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && eqOpen) closeEq(); });
+
+  function applyRates() {
+    // Tempo: change playbackRate, preserve pitch via browser API
+    // Pitch: shift by semitones using playbackRate offset ON TOP, then compensate tempo
+    // Formula: actual playbackRate = tempoRate * 2^(semitones/12)
+    // But we want tempo and pitch independent:
+    //   - tempo only = playbackRate = tempoRate, preservesPitch = true
+    //   - pitch only = playbackRate = 2^(st/12), preservesPitch = false
+    //   - both = playbackRate = tempoRate * 2^(st/12), preservesPitch = false
+    //     then browser won't do any further pitch correction
+    const pitchFactor = Math.pow(2, pitchSemitones / 12);
+    if (pitchSemitones === 0) {
+      // tempo only — let browser preserve pitch
+      audio.playbackRate = tempoRate;
+      audio.preservesPitch = true;
+      audio.mozPreservesPitch = true;
+      audio.webkitPreservesPitch = true;
+    } else {
+      // combine both into playbackRate, disable pitch preservation
+      audio.playbackRate = tempoRate * pitchFactor;
+      audio.preservesPitch = false;
+      audio.mozPreservesPitch = false;
+      audio.webkitPreservesPitch = false;
+    }
+  }
+
+  // ── PLAYER STATE ──
+  const playerBar    = document.getElementById('player-bar');
+  const playerThumb  = document.getElementById('player-thumb');
+  const playerTitle  = document.getElementById('player-title');
+  const playerSub    = document.getElementById('player-sub');
+  const timeCur      = document.getElementById('time-cur');
+  const timeDur      = document.getElementById('time-dur');
+  const progressFill = document.getElementById('progress-fill');
+  const progressDot  = document.getElementById('progress-dot');
+  const progressTrack= document.getElementById('progress-track');
+  const progBubble   = document.getElementById('prog-bubble');
+  const btnDl        = document.getElementById('btn-dl');
+  const iconPlay     = document.getElementById('icon-play');
+  const iconPause    = document.getElementById('icon-pause');
+  const slTempo      = document.getElementById('sl-tempo');
+  const slPitch      = document.getElementById('sl-pitch');
+  const valTempo     = document.getElementById('val-tempo');
+  const valPitch     = document.getElementById('val-pitch');
+
+  let currentIndex = -1;
+  let visibleSongs  = [];
+  let currentSong   = null;
+
+  // ── A-B REPEAT ──
+  // Tap A at the start point, tap B at the end point → playback loops A→B forever.
+  // Tap A again (or B twice) to clear.
+  const btnAbA    = document.getElementById('btn-ab-a');
+  const btnAbB    = document.getElementById('btn-ab-b');
+  const abRegion  = document.getElementById('ab-region');
+  const abMarkerA = document.getElementById('ab-marker-a');
+  const abMarkerB = document.getElementById('ab-marker-b');
+
+  let loopA = null;
+  let loopB = null;
+  let loopRAF = 0;
+  let hintTimer = 0;
+
+  function updatePlayerSub() {
+    if (!currentSong) { playerSub.textContent = ''; return; }
+    let txt = currentSong.ext.toUpperCase();
+    if (loopA != null && loopB != null) txt += ` · LOOP ${fmt(loopA)} → ${fmt(loopB)}`;
+    else if (loopA != null)             txt += ` · A ${fmt(loopA)}`;
+    playerSub.textContent = txt;
+  }
+
+  function flashHint(msg) {
+    playerSub.textContent = msg;
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(updatePlayerSub, 1600);
+  }
+
+  function updateLoopUI() {
+    const dur  = audio.duration || 0;
+    const hasA = loopA != null;
+    const hasB = loopB != null;
+
+    btnAbA.classList.toggle('active',  hasA);
+    btnAbA.classList.toggle('pending', hasA && !hasB);
+    btnAbB.classList.toggle('active',  hasB);
+    btnAbA.title = hasA ? 'Clear A-B loop' : 'Set loop start (A)';
+    btnAbB.title = hasB ? 'Clear loop end (B)' : 'Set loop end (B)';
+
+    abMarkerA.classList.toggle('on', hasA);
+    abMarkerB.classList.toggle('on', hasB);
+    abRegion.classList.toggle('on', hasA && hasB && dur > 0);
+
+    if (dur > 0) {
+      if (hasA) abMarkerA.style.left = (loopA / dur * 100) + '%';
+      if (hasB) abMarkerB.style.left = (loopB / dur * 100) + '%';
+      if (hasA && hasB) {
+        abRegion.style.left  = (loopA / dur * 100) + '%';
+        abRegion.style.width = (Math.max(0, loopB - loopA) / dur * 100) + '%';
+      }
+    }
+    updatePlayerSub();
+  }
+
+  // rAF watcher = tight loop (±16 ms). 'timeupdate' alone only fires ~4×/s and overshoots.
+  function loopTick() {
+    if (loopA != null && loopB != null && !audio.paused && !audio.ended &&
+        !progressTrack.classList.contains('dragging')) {
+      if (audio.currentTime >= loopB - 0.015 || audio.currentTime < loopA - 0.3) {
+        audio.currentTime = loopA;
+      }
+    }
+    loopRAF = (loopA != null && loopB != null) ? requestAnimationFrame(loopTick) : 0;
+  }
+
+  function startLoopTick() {
+    if (!loopRAF && loopA != null && loopB != null) loopRAF = requestAnimationFrame(loopTick);
+  }
+
+  function stopLoopTick() {
+    if (loopRAF) cancelAnimationFrame(loopRAF);
+    loopRAF = 0;
+  }
+
+  function clearLoop() {
+    loopA = loopB = null;
+    stopLoopTick();
+    updateLoopUI();
+  }
+
+  function setPointA() {
+    if (!audio.src) { flashHint('Play a song first'); return; }
+    if (loopA != null) { clearLoop(); return; }   // tap A again = clear everything
+    loopA = audio.currentTime;
+    loopB = null;
+    updateLoopUI();
+  }
+
+  function setPointB() {
+    if (!audio.src) { flashHint('Play a song first'); return; }
+    if (loopA == null) { flashHint('Tap A first'); return; }
+    if (loopB != null) { loopB = null; stopLoopTick(); updateLoopUI(); return; } // tap B again = clear B
+    if (audio.currentTime <= loopA + 0.4) { flashHint('Set B after A'); return; }
+    loopB = audio.currentTime;
+    updateLoopUI();
+    startLoopTick();
+  }
+
+  btnAbA.addEventListener('click', setPointA);
+  btnAbB.addEventListener('click', setPointB);
+  audio.addEventListener('loadedmetadata', updateLoopUI);
+
+  function playSong(idx) {
+    if (idx < 0 || idx >= visibleSongs.length) return;
+    currentIndex = idx;
+    const s = visibleSongs[idx];
+    currentSong = s;
+    initAudioCtx();          // always route playback through the EQ chain
+    clearLoop();             // loop points belong to a single track
+    // start every track from silence so the decoder's very first sample can't click
+    if (fadeNode && audioCtx) {
+      fadeNode.gain.cancelScheduledValues(audioCtx.currentTime);
+      fadeNode.gain.setValueAtTime(0, audioCtx.currentTime);
+    }
+    audio.src = s.href;
+    applyRates();
+    audio.play().then(() => { if (audioCtx) audioCtx.resume(); }).catch(()=>{});
+    playerTitle.textContent = s.name;
+    playerThumb.src = thumbUrl(s.name);
+    playerThumb.style.display = 'block';
+    playerThumb.onerror = () => { playerThumb.style.display = 'none'; };
+    btnDl.href = s.href; btnDl.download = s.full;
+    playerBar.classList.add('visible');
+    document.querySelectorAll('.song-card').forEach((c,i) => c.classList.toggle('playing', i === idx));
+  }
+
+  function setPlayPause(p) {
+    iconPlay.style.display  = p ? 'none'  : 'block';
+    iconPause.style.display = p ? 'block' : 'none';
+  }
+
+  audio.addEventListener('play',  () => { setPlayPause(true);  startLoopTick(); });
+  // ~20 ms fade-in once audio is actually flowing — no click at the start of a track
+  audio.addEventListener('playing', () => {
+    if (!fadeNode || !audioCtx) return;
+    const t = audioCtx.currentTime;
+    fadeNode.gain.cancelScheduledValues(t);
+    fadeNode.gain.setTargetAtTime(1, t, 0.006);
+  });
+  audio.addEventListener('pause', () => { setPlayPause(false); stopLoopTick();  });
+  audio.addEventListener('ended', () => {
+    if (loopA != null && loopB != null) {        // B may sit at the very end of the track
+      audio.currentTime = loopA;
+      audio.play().catch(()=>{});
+      return;
+    }
+    playSong(currentIndex + 1);
+  });
+
+  audio.addEventListener('timeupdate', () => {
+    if (!audio.duration) return;
+    const pct = (audio.currentTime / audio.duration) * 100;
+    progressFill.style.width = pct + '%';
+    progressDot.style.right  = (-6) + 'px'; // stays at end of fill
+    timeCur.textContent = fmt(audio.currentTime);
+    timeDur.textContent = fmt(audio.duration);
+  });
+
+  document.getElementById('btn-play').addEventListener('click', () => {
+    initAudioCtx();
+    if (audio.paused) audio.play(); else audio.pause();
+  });
+  document.getElementById('btn-prev').addEventListener('click', () => playSong(currentIndex - 1));
+  document.getElementById('btn-next').addEventListener('click', () => playSong(currentIndex + 1));
+  document.getElementById('btn-back').addEventListener('click', () => { audio.currentTime = Math.max(0, audio.currentTime - 10); });
+  document.getElementById('btn-fwd').addEventListener('click',  () => { audio.currentTime = Math.min(audio.duration||0, audio.currentTime + 10); });
+
+  // ── PROGRESS SCRUB (mouse + touch, big hit area, bubble) ──
+  function posToTime(clientX) {
+    const rect = progressTrack.getBoundingClientRect();
+    const pct  = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    return pct * (audio.duration || 0);
+  }
+  function updateBubble(clientX) {
+    const rect = progressTrack.getBoundingClientRect();
+    const pct  = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    const t    = pct * (audio.duration || 0);
+    progBubble.textContent  = fmt(t);
+    progBubble.style.left   = (pct * 100) + '%';
+  }
+
+  let scrubbing = false;
+  progressTrack.addEventListener('mousedown', e => {
+    scrubbing = true;
+    progressTrack.classList.add('dragging');
+    audio.currentTime = posToTime(e.clientX);
+    updateBubble(e.clientX);
+  });
+  window.addEventListener('mousemove', e => {
+    if (!scrubbing) {
+      if (progressTrack.matches(':hover')) updateBubble(e.clientX);
+      return;
+    }
+    audio.currentTime = posToTime(e.clientX);
+    updateBubble(e.clientX);
+  });
+  window.addEventListener('mouseup', () => {
+    if (scrubbing) { scrubbing = false; progressTrack.classList.remove('dragging'); }
+  });
+  progressTrack.addEventListener('mousemove', e => updateBubble(e.clientX));
+
+  // touch
+  progressTrack.addEventListener('touchstart', e => {
+    scrubbing = true;
+    progressTrack.classList.add('dragging');
+    audio.currentTime = posToTime(e.touches[0].clientX);
+    updateBubble(e.touches[0].clientX);
+    e.preventDefault();
+  }, { passive: false });
+  window.addEventListener('touchmove', e => {
+    if (!scrubbing) return;
+    audio.currentTime = posToTime(e.touches[0].clientX);
+    updateBubble(e.touches[0].clientX);
+  });
+  window.addEventListener('touchend', () => {
+    if (scrubbing) { scrubbing = false; progressTrack.classList.remove('dragging'); }
+  });
+
+  // ── TEMPO ──
+  slTempo.addEventListener('input', () => {
+    tempoRate = parseFloat(slTempo.value);
+    valTempo.textContent = tempoRate.toFixed(2) + '×';
+    applyRates();
+  });
+
+  // ── PITCH ──
+  slPitch.addEventListener('input', () => {
+    pitchSemitones = parseFloat(slPitch.value);
+    valPitch.textContent = (pitchSemitones >= 0 ? '+' : '') + pitchSemitones.toFixed(1) + ' st';
+    applyRates();
+  });
+
+  // reset buttons
+  document.querySelectorAll('.reset-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const t = document.getElementById(btn.dataset.target);
+      t.value = btn.dataset.default;
+      t.dispatchEvent(new Event('input'));
+    });
+  });
+
+  // ── DOWNLOAD (A-B snippet + tempo / pitch / effects) ──
+  // Pressing DL renders the current track (or just the A→B selection) offline
+  // through the exact same chain the player uses — tempo, pitch, EQ, preamp,
+  // bass boost, reverb/space, stereo width, 8D orbit and the limiter — and
+  // saves it as a WAV. With no A/B selection, no rate change and neutral
+  // effects, the link keeps its native direct-file download.
+  const dlText = document.getElementById('dl-text');
+  let dlBusy = false;
+
+  function stamp(t) {
+    const m = Math.floor(t / 60), s = Math.floor(t % 60);
+    return m + 'm' + s.toString().padStart(2, '0') + 's';
+  }
+
+  function isNeutralEffects() {
+    for (let i = 0; i < eqGains.length; i++) if (Math.abs(eqGains[i]) > 0.01) return false;
+    if (Math.abs(eqPreamp) > 0.01 || Math.abs(eqBassBoost) > 0.01) return false;
+    if (fxSpace !== 'none' || fxRotate) return false;
+    if (Math.abs(fxWidth - 100) > 0.01) return false;
+    return true;
+  }
+
+  function newAudioBuffer(chs, len, sr) {
+    if (typeof AudioBuffer === 'function') {
+      try { return new AudioBuffer({ numberOfChannels: chs, length: len, sampleRate: sr }); } catch (e) {}
+    }
+    return new OfflineAudioContext(chs, Math.max(1, len), sr).createBuffer(chs, len, sr);
+  }
+
+  function sliceBuffer(buf, startSec, endSec) {
+    const sr = buf.sampleRate;
+    const s0 = Math.max(0, Math.min(buf.length, Math.round(startSec * sr)));
+    const s1 = Math.max(s0, Math.min(buf.length, Math.round(endSec * sr)));
+    const len = Math.max(1, s1 - s0);
+    const out = newAudioBuffer(buf.numberOfChannels, len, sr);
+    for (let c = 0; c < buf.numberOfChannels; c++) {
+      out.getChannelData(c).set(buf.getChannelData(c).subarray(s0, s1));
+    }
+    return out;
+  }
+
+  // WSOLA time-stretch: changes duration by `rate` (speed; >1 = faster) while
+  // preserving pitch. Mirrors the live player's tempo-only mode (playbackRate
+  // with preservesPitch = true).
+  function wsolaStretch(buf, rate) {
+    const sr = buf.sampleRate;
+    const inLen = buf.length;
+    const chs = buf.numberOfChannels;
+    const outLen = Math.max(1, Math.floor(inLen / rate));
+    const outBuf = newAudioBuffer(chs, outLen, sr);
+    const N = 2048, H = N >> 1;
+    const Ha = H * rate;          // analysis hop
+    const S  = H;                 // search radius
+    const mono = new Float32Array(inLen);
+    for (let c = 0; c < chs; c++) {
+      const d = buf.getChannelData(c);
+      for (let i = 0; i < inLen; i++) mono[i] += d[i];
+    }
+    if (chs > 1) for (let i = 0; i < inLen; i++) mono[i] /= chs;
+    const win = new Float32Array(N);
+    for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
+    const inCh = [], outCh = [];
+    for (let c = 0; c < chs; c++) {
+      inCh.push(buf.getChannelData(c));
+      outCh.push(outBuf.getChannelData(c));
+    }
+    const DEC = 4, STEP = 4;
+    const frames = Math.ceil(outLen / H);
+    let prevPos = 0;
+    for (let k = 0; k < frames; k++) {
+      const ideal = Math.round(k * Ha);
+      let pos = ideal;
+      if (k > 0) {
+        const tStart = prevPos + H;              // natural continuation of previous frame
+        const lo = Math.max(0, ideal - S);
+        const hi = Math.min(Math.max(0, inLen - 1), ideal + S);
+        let bestScore = -Infinity, bestPos = Math.max(0, Math.min(ideal, inLen - 1));
+        for (let p = lo; p <= hi; p += STEP) {
+          let dot = 0, e1 = 0, e2 = 0;
+          for (let j = 0; j < H; j += DEC) {
+            const a = (tStart + j < inLen) ? mono[tStart + j] : 0;
+            const ia = p + j;
+            const b = (ia < inLen) ? mono[ia] : 0;
+            dot += a * b; e1 += a * a; e2 += b * b;
+          }
+          const score = dot / Math.sqrt((e1 + 1e-9) * (e2 + 1e-9));
+          if (score > bestScore) { bestScore = score; bestPos = p; }
+        }
+        const rlo = Math.max(lo, bestPos - STEP), rhi = Math.min(hi, bestPos + STEP);
+        for (let p = rlo; p <= rhi; p++) {
+          let dot = 0, e1 = 0, e2 = 0;
+          for (let j = 0; j < H; j += DEC) {
+            const a = (tStart + j < inLen) ? mono[tStart + j] : 0;
+            const ia = p + j;
+            const b = (ia < inLen) ? mono[ia] : 0;
+            dot += a * b; e1 += a * a; e2 += b * b;
+          }
+          const score = dot / Math.sqrt((e1 + 1e-9) * (e2 + 1e-9));
+          if (score > bestScore) { bestScore = score; bestPos = p; }
+        }
+        pos = bestPos;
+      }
+      const outStart = k * H;
+      for (let c = 0; c < chs; c++) {
+        const src = inCh[c], dst = outCh[c];
+        const lim = Math.min(N, inLen - pos, outLen - outStart);
+        for (let j = 0; j < lim; j++) dst[outStart + j] += src[pos + j] * win[j];
+      }
+      prevPos = pos;
+    }
+    return outBuf;
+  }
+
+  // Windowed-sinc resample: changes speed AND pitch by `rate` (playbackRate
+  // semantics). Mirrors the live player when pitch ≠ 0 (preservesPitch = false).
+  function resampleBuffer(buf, rate) {
+    const sr = buf.sampleRate, chs = buf.numberOfChannels;
+    const inLen = buf.length;
+    const outLen = Math.max(1, Math.floor(inLen / rate));
+    const outBuf = newAudioBuffer(chs, outLen, sr);
+    const T = 8;
+    const cutoff = Math.min(1, 1 / rate);
+    for (let c = 0; c < chs; c++) {
+      const src = buf.getChannelData(c), dst = outBuf.getChannelData(c);
+      for (let i = 0; i < outLen; i++) {
+        const pos = i * rate;
+        const i0 = Math.floor(pos);
+        let sum = 0, wsum = 0;
+        for (let k = -T; k <= T; k++) {
+          const idx = i0 + k;
+          if (idx < 0 || idx >= inLen) continue;
+          const x = idx - pos;
+          const t = x * cutoff;
+          const sinc = Math.abs(t) < 1e-6 ? 1 : Math.sin(Math.PI * t) / (Math.PI * t);
+          const w = 0.5 * (1 + Math.cos(Math.PI * x / T));
+          const coef = sinc * cutoff * w;
+          sum += src[idx] * coef;
+          wsum += coef;
+        }
+        const full = i0 - T >= 0 && i0 + T < inLen;
+        dst[i] = (full && Math.abs(wsum) > 1e-6) ? sum / wsum : sum;
+      }
+    }
+    return outBuf;
+  }
+
+  function processRates(buf) {
+    if (Math.abs(pitchSemitones) < 1e-9) {
+      // tempo only — pitch preserved (like playbackRate + preservesPitch)
+      if (Math.abs(tempoRate - 1) < 1e-9) return buf;
+      return wsolaStretch(buf, tempoRate);
+    }
+    // pitch ≠ 0 — live player sets preservesPitch = false with
+    // playbackRate = tempoRate * 2^(semitones/12), so pitch and speed both shift
+    const rate = tempoRate * Math.pow(2, pitchSemitones / 12);
+    if (Math.abs(rate - 1) < 1e-9) return buf;
+    return resampleBuffer(buf, rate);
+  }
+
+  // Offline mirror of the live Web Audio chain (initAudioCtx).
+  async function renderFxChain(segBuf) {
+    const OfflineCtor = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!OfflineCtor) throw new Error('Offline audio not supported');
+    const sr = segBuf.sampleRate;
+    const pre = FX_PRESETS[fxSpace] || FX_PRESETS.none;
+    const hasWet = fxSpace !== 'none' && fxMix > 0;
+    const tail = hasWet ? (pre.preDelay + pre.seconds + 0.05) : 0.05;
+    const total = Math.max(0.01, segBuf.duration + tail);
+    const ctx = new OfflineCtor(2, Math.ceil(total * sr), sr);
+
+    let orbit = null;
+    if (fxRotate) { try { orbit = await getOrbitKernels(sr); } catch (e) { orbit = null; } }
+    const use8d = fxRotate && !!orbit;
+
+    const src = ctx.createBufferSource();
+    src.buffer = segBuf;
+
+    const fade = ctx.createGain();
+    fade.gain.value = 1;
+    src.connect(fade);
+
+    const trim = ctx.createGain();
+    trim.gain.value = computeHeadroomTrim(sr);
+    fade.connect(trim);
+
+    const preamp = ctx.createGain();
+    preamp.gain.value = Math.pow(10, eqPreamp / 20);
+    trim.connect(preamp);
+
+    let node = preamp;
+    EQ_BANDS.forEach((band, i) => {
+      const f = ctx.createBiquadFilter();
+      f.type = 'peaking';
+      f.frequency.value = band.freq;
+      f.Q.value = band.q;
+      f.gain.value = eqGains[i];
+      node.connect(f);
+      node = f;
+    });
+    const bass = ctx.createBiquadFilter();
+    bass.type = 'lowshelf';
+    bass.frequency.value = EQ_BASS_FREQ;
+    bass.gain.value = eqBassBoost;
+    node.connect(bass);
+
+    const mix = fxSpace === 'none' ? 0 : fxMix / 100;
+    const dryGain = ctx.createGain();
+    dryGain.channelCount = 2;
+    dryGain.channelCountMode = 'explicit';
+    dryGain.channelInterpretation = 'speakers';
+    dryGain.gain.value = Math.cos(mix * Math.PI / 2);
+    const wetGain = ctx.createGain();
+    wetGain.gain.value = Math.sin(mix * Math.PI / 2);
+    bass.connect(dryGain);
+    if (fxSpace !== 'none') {
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 180;
+      hp.Q.value = 0.707;
+      const conv = ctx.createConvolver();
+      conv.normalize = false;
+      conv.buffer = getImpulseFor(ctx, fxSpace);
+      bass.connect(hp);
+      hp.connect(conv);
+      conv.connect(wetGain);
+    }
+
+    // mid/side stereo widener
+    const splitter = ctx.createChannelSplitter(2);
+    const merger = ctx.createChannelMerger(2);
+    const mid = ctx.createGain(), side = ctx.createGain();
+    const sideL = ctx.createGain(), sideR = ctx.createGain();
+    sideL.gain.value = fxWidth / 100;
+    sideR.gain.value = -fxWidth / 100;
+    const lTm = ctx.createGain(), rTm = ctx.createGain();
+    const lTs = ctx.createGain(), rTs = ctx.createGain();
+    lTm.gain.value = 0.5; rTm.gain.value = 0.5;
+    lTs.gain.value = 0.5; rTs.gain.value = -0.5;
+    dryGain.connect(splitter);
+    splitter.connect(lTm, 0, 0); lTm.connect(mid);
+    splitter.connect(rTm, 1, 0); rTm.connect(mid);
+    splitter.connect(lTs, 0, 0); lTs.connect(side);
+    splitter.connect(rTs, 1, 0); rTs.connect(side);
+    mid.connect(merger, 0, 0);
+    mid.connect(merger, 0, 1);
+    side.connect(sideL); sideL.connect(merger, 0, 0);
+    side.connect(sideR); sideR.connect(merger, 0, 1);
+
+    const limiter = createLimiterNode(ctx);
+    limiter.connect(ctx.destination);
+
+    const outDry = ctx.createGain();
+    const out8d = ctx.createGain();
+    outDry.gain.value = use8d ? 0 : 1;
+    out8d.gain.value = use8d ? 1 : 0;
+    merger.connect(outDry);
+    outDry.connect(limiter);
+    out8d.connect(limiter);
+
+    if (use8d) {
+      const monoSum = ctx.createGain();
+      monoSum.channelCount = 1;
+      monoSum.channelCountMode = 'explicit';
+      monoSum.channelInterpretation = 'speakers';
+      const orbitSum = ctx.createGain();
+      merger.connect(monoSum);
+      orbitSum.connect(out8d);
+      const { waves, dc } = makeOrbitWaves(FX_ORBIT_DIRS, 128);
+      for (let i = 0; i < FX_ORBIT_DIRS; i++) {
+        const kbuf = ctx.createBuffer(2, orbit.len, sr);
+        for (let ch = 0; ch < 2; ch++) kbuf.getChannelData(ch).set(orbit.kernels[i][ch]);
+        const conv = ctx.createConvolver();
+        conv.normalize = false;
+        conv.buffer = kbuf;
+        const wg = ctx.createGain();
+        wg.gain.value = dc;
+        const wo = ctx.createOscillator();
+        wo.setPeriodicWave(ctx.createPeriodicWave(waves[i].real, waves[i].imag,
+                                                  { disableNormalization: true }));
+        wo.frequency.value = FX_ROTATE_RATE;
+        wo.connect(wg.gain);
+        wo.start(0);
+        monoSum.connect(conv);
+        conv.connect(wg);
+        wg.connect(orbitSum);
+      }
+    }
+
+    wetGain.connect(limiter);
+
+    src.start(0);
+    return await ctx.startRendering();
+  }
+
+  function applyEdgeFades(buf, sec) {
+    const n = Math.min(Math.floor(buf.sampleRate * sec), Math.floor(buf.length / 2));
+    if (n <= 0) return;
+    for (let c = 0; c < buf.numberOfChannels; c++) {
+      const d = buf.getChannelData(c);
+      for (let i = 0; i < n; i++) {
+        const g = i / n;
+        d[i] *= g;
+        d[d.length - 1 - i] *= g;
+      }
+    }
+  }
+
+  function encodeWav(buf) {
+    const chs = Math.min(2, buf.numberOfChannels);
+    const len = buf.length, sr = buf.sampleRate;
+    const bytesPerSample = 2;
+    const dataSize = len * chs * bytesPerSample;
+    const ab = new ArrayBuffer(44 + dataSize);
+    const dv = new DataView(ab);
+    const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) dv.setUint8(off + i, str.charCodeAt(i)); };
+    writeStr(0, 'RIFF');
+    dv.setUint32(4, 36 + dataSize, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    dv.setUint32(16, 16, true);
+    dv.setUint16(20, 1, true);              // PCM
+    dv.setUint16(22, chs, true);
+    dv.setUint32(24, sr, true);
+    dv.setUint32(28, sr * chs * bytesPerSample, true);
+    dv.setUint16(32, chs * bytesPerSample, true);
+    dv.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    dv.setUint32(40, dataSize, true);
+    const chData = [];
+    for (let c = 0; c < chs; c++) chData.push(buf.getChannelData(c));
+    let off = 44;
+    for (let i = 0; i < len; i++) {
+      for (let c = 0; c < chs; c++) {
+        let s = chData[c][i];
+        s = s < -1 ? -1 : (s > 1 ? 1 : s);
+        dv.setInt16(off, s < 0 ? Math.round(s * 32768) : Math.round(s * 32767), true);
+        off += 2;
+      }
+    }
+    return ab;
+  }
+
+  async function renderDownload(e) {
+    const s = currentSong;
+    if (!s) { e.preventDefault(); return; }
+    const hasSel = loopA != null;
+    const hasRate = Math.abs(tempoRate - 1) > 1e-9 || Math.abs(pitchSemitones) > 1e-9;
+    const hasFx = !isNeutralEffects();
+    if (!hasSel && !hasRate && !hasFx) return;   // native direct-file download
+
+    e.preventDefault();
+    if (dlBusy) return;
+    dlBusy = true;
+    btnDl.classList.add('busy');
+    dlText.textContent = '…';
+    flashHint('Rendering download…');
+    try {
+      const OfflineCtor = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if (!OfflineCtor) throw new Error('Offline audio not supported');
+      const sr = (audioCtx && audioCtx.sampleRate) || 48000;
+      const res = await fetch(s.href);
+      if (!res.ok) throw new Error('Fetch failed');
+      const ab = await res.arrayBuffer();
+      const decodeCtx = new OfflineCtor(2, 1, sr);
+      const full = await decodeCtx.decodeAudioData(ab);
+      const start = hasSel ? Math.max(0, loopA) : 0;
+      const end = (loopA != null && loopB != null) ? loopB : full.duration;
+      const segStart = Math.max(0, Math.min(full.duration, start));
+      const segEnd = Math.max(segStart + 0.001, Math.min(full.duration, end));
+      let buf = sliceBuffer(full, segStart, segEnd);
+      buf = processRates(buf);
+      const rendered = await renderFxChain(buf);
+      applyEdgeFades(rendered, 0.005);
+      const wav = encodeWav(rendered);
+      const blob = new Blob([wav], { type: 'audio/wav' });
+      const stampPart = hasSel ? ` (${stamp(segStart)}-${stamp(segEnd)})` : '';
+      const fxPart = (hasRate || hasFx) ? ' [processed]' : '';
+      const filename = `${s.name}${stampPart}${fxPart}.wav`;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      flashHint('Download ready');
+    } catch (err) {
+      console.error(err);
+      flashHint('Download failed');
+    } finally {
+      dlBusy = false;
+      btnDl.classList.remove('busy');
+      dlText.textContent = 'DL';
+    }
+  }
+
+  btnDl.addEventListener('click', renderDownload);
+
+  // ── INIT ──
+  let allSongs = [];
+  (async () => {
+    allSongs = await fetchSongs();
+    visibleSongs = allSongs;
+    render(allSongs, '');
+    const input = document.getElementById('search');
+    let timer;
+    input.addEventListener('input', e => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const q = e.target.value.trim().toLowerCase();
+        visibleSongs = q ? allSongs.filter(s => s.name.toLowerCase().includes(q)) : allSongs;
+        render(visibleSongs, q);
+      }, 120);
+    });
+    input.focus();
+  })();
+</script>
+</body>
+</html>
