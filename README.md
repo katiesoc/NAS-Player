@@ -342,6 +342,6 @@ runs `bash index_songs.sh`, and starts the server.
 ## Releases
 
 Ready-to-use zip packages are published in the
-[Releases](https://github.com/tteletubby/NAS-Player/releases) section.
+[Releases](https://github.com/katiesoc/NAS-Player/releases) section.
 Download the latest zip, unzip it into an empty folder, then follow
 [Quick start](#quick-start) or [Installation guides](#installation-guides).
