@@ -8,6 +8,19 @@ music and Python 3.
 
 *Example screenshot.*
 
+## What's new in 1.2.0
+
+- **Processed downloads end cleanly at the selection** — when you download an A→B
+  snippet (or a whole track) with tempo, pitch or effects applied, the WAV now ends
+  exactly where the selection ends (scaled by the tempo/pitch settings).
+  Previously the offline renderer appended the full reverb impulse-response length
+  as a tail — 2.8 s for Concert Hall, 3.9 s for Stadium, 4.6 s for Cathedral — and
+  almost all of that was inaudible decay, so the last 4–5 seconds of the file were
+  blank and quiet. The tail is now trimmed off and the cut gets a clean 5 ms
+  fade-out, like a normal song ending. Reverb still rings throughout the selection.
+- **MIT License** added.
+- Username references updated to `katiesoc`.
+
 ## Features
 
 - **Search** — filters the library in real time by song name.
@@ -241,7 +254,9 @@ Details:
 
 - Rendering happens entirely in the browser (Web Audio `OfflineAudioContext`) and
   produces a 16-bit stereo WAV.
-- Reverb tails are included, and a 5 ms fade is applied at the cut points to avoid clicks.
+- The file ends exactly at the end of the selection (or track), after tempo/pitch
+  processing — no extra reverb tail is appended, and a 5 ms fade is applied at the
+  start and end to avoid clicks.
 - Filenames include the section when a selection is used, e.g. `Song (0m10s-0m20s).wav`,
   and `[processed]` when tempo/pitch/effects were baked in.
 - **Tempo** preserves pitch (time-stretch); **Pitch** changes both pitch and speed by
